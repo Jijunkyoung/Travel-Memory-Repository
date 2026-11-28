@@ -5,12 +5,12 @@ let usable = true;
 try { trips = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(trips)) throw Error(); }
 catch { usable = false; byId('status').textContent = '저장 자료를 열 수 없습니다. 브라우저 저장 설정을 확인하세요.'; }
 let selected = trips[0];
-const examples = { '밀양':['영남루','밀양아리랑대공원'], '경주':['대릉원','동궁과 월지'] };
+const examples = { ...destinations, '밀양':['영남루','밀양아리랑대공원'], '경주':['대릉원','동궁과 월지'] };
 function save() {
   try { if (!usable) throw Error(); localStorage.setItem(key, JSON.stringify(trips)); byId('status').textContent = '이 브라우저에 저장됨'; return true; }
   catch { byId('status').textContent = '저장 실패. 창을 닫으면 변경 사항이 사라질 수 있습니다.'; }
 }
-function stop(date, name='', time='09:00') { return {date,name,time,locked:false,result:'미기록'}; }
+function stop(date, name='', time='09:00') { return {date,name,time,coords:placeCoordinates[name],locked:false,result:'미기록'}; }
 function draw() {
   const list = byId('list');
   list.replaceChildren();
@@ -27,9 +27,26 @@ function draw() {
   byId('finish').textContent = selected.done ? '여행 계획으로 복원' : '지난 여행으로 이동';
   const rows = byId('rows');
   rows.replaceChildren();
-  for (const item of selected.items) {
+  const ordered = [...selected.items].sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+  setDetail(selected.region,ordered,true);
+  for (const [index,item] of ordered.entries()) {
     const row = document.createElement('div');
     row.className = 'row';
+    const focus = document.createElement('button');
+    focus.textContent = (index+1)+' · 지도 보기';
+    focus.onclick = () => { setDetail(selected.region,ordered,true); focusStop(index); };
+    row.append(focus);
+    if (!item.locked) {
+      const locate = document.createElement('button');
+      locate.textContent = '지도에서 위치 지정';
+      locate.onclick = () => {
+        setDetail(selected.region,ordered,true);
+        pickLocation = item;
+        ui('map-message').textContent = map ? '이 장소의 위치를 지도에서 클릭하세요.' : '위치를 지정하려면 네이버지도를 연결하세요.';
+        ui('detail').scrollIntoView({block:'center'});
+      };
+      row.append(locate);
+    }
     for (const [field, label, type] of [['date','방문일','date'],['time','시각','time'],['name','장소','text'],['locked','고정','checkbox'],['result','방문 결과','select']]) {
       const wrapper = document.createElement('label');
       wrapper.textContent = label;
@@ -38,7 +55,7 @@ function draw() {
       else input.type = type;
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { item[field] = field === 'locked' ? input.checked : input.value; save(); if (field === 'locked' || field === 'name') draw(); };
+      input.onchange = () => { if (field === 'name') {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); if (field === 'locked' || ['name','time','date'].includes(field)) draw(); };
       wrapper.append(input);
       row.append(wrapper);
     }
@@ -54,14 +71,18 @@ function draw() {
       alternatives.forEach(name => choices.add(new Option(name,name)));
       const apply = document.createElement('button');
       apply.textContent = '선택한 장소로 교체';
-      apply.onclick = () => { item.name = choices.value; item.result = '미기록'; delete item.photo; save(); draw(); };
+      apply.onclick = () => { item.name = choices.value; item.coords = placeCoordinates[item.name]; item.result = '미기록'; delete item.photo; save(); draw(); };
       row.append(choices,apply);
     }
     if (item.name) {
       const link = document.createElement('a');
       link.href = 'https://map.naver.com/p/search/' + encodeURIComponent(item.name);
       link.textContent = '장소 지도'; link.target = '_blank'; link.rel = 'noopener';
-      row.append(link);
+      const directions = document.createElement('a');
+      directions.href = mapsLink(item,ordered[index-1]);
+      directions.target = '_blank'; directions.rel = 'noopener';
+      directions.textContent = '구글 길찾기';
+      row.append(link,directions);
     }
     const photoLabel = document.createElement('label');
     photoLabel.textContent = '여행 사진';
@@ -121,6 +142,7 @@ for (const region of Object.keys(destinations)) {
 }
 function showRegion(region) {
   picker.value = region;
+  setDetail(region,destinations[region].map(name=>({name})),false);
   byId('area').textContent = region;
   document.querySelectorAll('[data-region]').forEach(path => path.classList.toggle('active',path.dataset.region === region));
   byId('places').replaceChildren(...destinations[region].map(name => {
@@ -143,3 +165,6 @@ byId('plan').onclick = () => {
   form.elements.date.focus();
 };
 showRegion('제주');
+if (selected) draw();
+startMaps();
+byId('save-trip').onclick = () => { if (save()) byId('status').textContent = selected.title+' · 여행 일정을 이 브라우저에 저장했습니다.'; };
