@@ -7,7 +7,7 @@ catch { usable = false; byId('status').textContent = '저장 자료를 열 수 �
 let selected = trips[0];
 const examples = { '밀양':['영남루','밀양아리랑대공원'], '경주':['대릉원','동궁과 월지'] };
 function save() {
-  try { if (!usable) throw Error(); localStorage.setItem(key, JSON.stringify(trips)); byId('status').textContent = '이 브라우저에 저장됨'; }
+  try { if (!usable) throw Error(); localStorage.setItem(key, JSON.stringify(trips)); byId('status').textContent = '이 브라우저에 저장됨'; return true; }
   catch { byId('status').textContent = '저장 실패. 창을 닫으면 변경 사항이 사라질 수 있습니다.'; }
 }
 function stop(date, name='', time='09:00') { return {date,name,time,locked:false,result:'미기록'}; }
@@ -38,7 +38,7 @@ function draw() {
       else input.type = type;
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { item[field] = field === 'locked' ? input.checked : input.value; save(); if (field === 'locked') draw(); };
+      input.onchange = () => { item[field] = field === 'locked' ? input.checked : input.value; save(); if (field === 'locked' || field === 'name') draw(); };
       wrapper.append(input);
       row.append(wrapper);
     }
@@ -46,6 +46,49 @@ function draw() {
     remove.textContent = '장소 삭제';
     remove.disabled = item.locked;
     remove.onclick = () => { selected.items.splice(selected.items.indexOf(item),1); save(); draw(); };
+    const alternatives = (examples[selected.region] || []).filter(name =>
+      !selected.items.some(entry => entry.name === name) && !(selected.excluded || []).includes(name));
+    if (!item.locked && alternatives.length) {
+      const choices = document.createElement('select');
+      choices.setAttribute('aria-label','교체 후보');
+      alternatives.forEach(name => choices.add(new Option(name,name)));
+      const apply = document.createElement('button');
+      apply.textContent = '선택한 장소로 교체';
+      apply.onclick = () => { item.name = choices.value; item.result = '미기록'; delete item.photo; save(); draw(); };
+      row.append(choices,apply);
+    }
+    if (item.name) {
+      const link = document.createElement('a');
+      link.href = 'https://map.naver.com/p/search/' + encodeURIComponent(item.name);
+      link.textContent = '장소 지도'; link.target = '_blank'; link.rel = 'noopener';
+      row.append(link);
+    }
+    const photoLabel = document.createElement('label');
+    photoLabel.textContent = '여행 사진';
+    const upload = document.createElement('input');
+    upload.type = 'file'; upload.accept = 'image/*';
+    upload.onchange = async () => {
+      const file = upload.files[0];
+      if (!file) return;
+      try {
+        const bitmap = await createImageBitmap(file);
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 800 / Math.max(bitmap.width,bitmap.height));
+        canvas.width = Math.max(1,Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1,Math.round(bitmap.height * scale));
+        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+        bitmap.close();
+        const previous = item.photo;
+        item.photo = canvas.toDataURL('image/jpeg',0.72);
+        if (!save()) { if (previous) item.photo = previous; else delete item.photo; }
+        draw();
+      } catch { byId('status').textContent = '사진을 읽을 수 없습니다. 다른 사진을 선택하세요.'; }
+    };
+    photoLabel.append(upload); row.append(photoLabel);
+    if (item.photo) {
+      const image = document.createElement('img');
+      image.src = item.photo; image.alt = item.name + ' 여행 사진'; row.append(image);
+    }
     row.append(remove);
     rows.append(row);
   }
@@ -54,9 +97,49 @@ byId('create').onsubmit = event => {
   event.preventDefault();
   const data = new FormData(event.target);
   const date = data.get('date');
-  selected = {title:data.get('title'),date,done:false,items:(examples[data.get('region')] || ['']).map((name,i) => stop(date,name,i ? '14:00':'09:00'))};
+  const region = data.get('region');
+  const excluded = new Set(String(data.get('omit') || '').split(',').map(s => s.trim()).filter(Boolean));
+  if (data.has('skip')) for (const trip of trips) for (const item of trip.items) {
+    if (item.result === '방문') excluded.add(item.name);
+  }
+  const candidates = (examples[region] || []).filter(name => !excluded.has(name));
+  selected = {title:data.get('title'),date,region,excluded:[...excluded],done:false,
+    items:candidates.slice(0,2).map((name,i) => stop(date,name,['09:00','13:00','16:00'][i]))};
+  if (!region) selected.items.push(stop(date));
   trips.unshift(selected); save(); draw();
 };
 byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.date || selected.date)); save(); draw(); };
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
 draw();
+
+Object.assign(examples,destinations);
+const regionMenu = byId('create').elements.region;
+const picker = byId('picker');
+for (const region of Object.keys(destinations)) {
+  picker.add(new Option(region,region));
+  regionMenu.add(new Option(region,region));
+}
+function showRegion(region) {
+  picker.value = region;
+  byId('area').textContent = region;
+  document.querySelectorAll('[data-region]').forEach(path => path.classList.toggle('active',path.dataset.region === region));
+  byId('places').replaceChildren(...destinations[region].map(name => {
+    const li = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = 'https://map.naver.com/p/search/' + encodeURIComponent(name);
+    link.target = '_blank'; link.rel = 'noopener'; link.textContent = name;
+    li.append(link); return li;
+  }));
+}
+for (const path of document.querySelectorAll('[data-region]')) {
+  path.onclick = () => showRegion(path.dataset.region);
+  path.onkeydown = e => { if (['Enter',' '].includes(e.key)) {e.preventDefault();path.onclick();} };
+}
+picker.onchange = () => showRegion(picker.value);
+byId('plan').onclick = () => {
+  regionMenu.value = picker.value;
+  const form = byId('create');
+  if (!form.elements.title.value) form.elements.title.value = picker.value + ' 여행';
+  form.elements.date.focus();
+};
+showRegion('제주');
