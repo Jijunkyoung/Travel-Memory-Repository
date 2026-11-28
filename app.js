@@ -43,6 +43,7 @@ function draw() {
   day.value = dates.includes(before) ? before : '';
   const ordered = selected.items.filter(item=>!day.value || item.date===day.value).sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
   setDetail(selected.region,ordered,true);
+  addSegmentTools(ordered);
   for (const [index,item] of ordered.entries()) {
     const row = document.createElement('div');
     row.className = 'row';
@@ -69,7 +70,7 @@ function draw() {
       else input.type = type;
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { if (field === 'name') {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); if (field === 'locked' || ['name','time','date'].includes(field)) draw(); };
+      input.onchange = () => { if (field === 'name') {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
       wrapper.append(input);
       row.append(wrapper);
     }
@@ -85,7 +86,7 @@ function draw() {
       alternatives.forEach(name => choices.add(new Option(name,name)));
       const apply = document.createElement('button');
       apply.textContent = '선택한 장소로 교체';
-      apply.onclick = () => { item.name = choices.value; item.coords = placeCoordinates[item.name]; item.result = '미기록'; delete item.photo; save(); draw(); };
+      apply.onclick = () => { item.name = choices.value; item.coords = placeCoordinates[item.name]; item.result = '미기록'; delete item.photo; delete item.driveFile; save(); draw(); };
       row.append(choices,apply);
     }
     if (item.name) {
@@ -97,6 +98,12 @@ function draw() {
       directions.target = '_blank'; directions.rel = 'noopener';
       directions.textContent = '구글 길찾기';
       row.append(link,directions);
+      const prior=ordered[index-1];
+      if(prior?.date===item.date) addTravelTime(row,prior,item,selected.transport);
+      if(item===ordered.at(-1) && selected.destination){
+        const onward=document.createElement('a');onward.textContent='최종 도착지 길찾기';
+        onward.href=mapsLink({name:selected.destination},item,selected.transport);onward.target='_blank';onward.rel='noopener';row.append(onward);
+      }
     }
     const photoLabel = document.createElement('label');
     photoLabel.textContent = '여행 사진';
@@ -124,6 +131,7 @@ function draw() {
       const image = document.createElement('img');
       image.src = item.photo; image.alt = item.name + ' 여행 사진'; row.append(image);
     }
+    driveControls(row,item);
     row.append(remove);
     rows.append(row);
   }

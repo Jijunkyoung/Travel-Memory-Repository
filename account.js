@@ -25,6 +25,7 @@ async function changeAccount(session) {
   if (id === accountId && ready) return;
   ready = false;
   const epoch = ++accountEpoch;
+  clearDrive();
   accountId = id;
   trips = []; selected = undefined; draw(); showRegion(picker.value);
   byId('logout').hidden = !id;
@@ -128,3 +129,9 @@ async function initAccount() {
   } catch { accountNote('회원 서비스 연결 실패 · 기기 저장 가능'); }
 }
 initAccount();
+byId('drive-connect').onclick=connectDrive;
+byId('drive-disconnect').onclick=()=>{
+  const token=driveToken;
+  clearDrive();
+  if(token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token,()=>{});
+};
