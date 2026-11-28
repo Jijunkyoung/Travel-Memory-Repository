@@ -5,8 +5,10 @@ let usable = true;
 try { trips = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(trips)) throw Error(); }
 catch { usable = false; byId('status').textContent = '저장 자료를 열 수 없습니다. 브라우저 저장 설정을 확인하세요.'; }
 let selected = trips[0];
+let previousTrip;
 const examples = { ...destinations, '밀양':['영남루','밀양아리랑대공원'], '경주':['대릉원','동궁과 월지'] };
 function save() {
+  if (typeof memberMode !== 'undefined' && memberMode()) { byId('status').textContent='편집 중 · 여행 일정 저장을 눌러 계정에 저장하세요.'; return true; }
   try { if (!usable) throw Error(); localStorage.setItem(key, JSON.stringify(trips)); byId('status').textContent = '이 브라우저에 저장됨'; return true; }
   catch { byId('status').textContent = '저장 실패. 창을 닫으면 변경 사항이 사라질 수 있습니다.'; }
 }
@@ -27,7 +29,19 @@ function draw() {
   byId('finish').textContent = selected.done ? '여행 계획으로 복원' : '지난 여행으로 이동';
   const rows = byId('rows');
   rows.replaceChildren();
-  const ordered = [...selected.items].sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+  const preferences = [selected.date, selected.end, selected.origin, selected.destination,
+    {driving:'자동차',transit:'대중교통',walking:'도보'}[selected.transport],selected.solo && '혼밥 선호',selected.shortWalk && '짧은 도보 선호'];
+  byId('trip-summary').textContent = preferences.filter(Boolean).join(' · ');
+  const slots = selected.items.map(item=>item.date+' '+item.time);
+  const conflicts = [...new Set(slots.filter((slot,i)=>slots.indexOf(slot)!==i))];
+  byId('conflicts').textContent = conflicts.length ? '시간 중복 · '+conflicts.join(', ') : '';
+  const day = byId('day');
+  const before = selected === previousTrip ? day.value : '';
+  previousTrip = selected;
+  const dates = [...new Set(selected.items.map(item=>item.date).filter(Boolean))].sort();
+  day.replaceChildren(new Option('전체 일정',''),...dates.map(date=>new Option(date,date)));
+  day.value = dates.includes(before) ? before : '';
+  const ordered = selected.items.filter(item=>!day.value || item.date===day.value).sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
   setDetail(selected.region,ordered,true);
   for (const [index,item] of ordered.entries()) {
     const row = document.createElement('div');
@@ -79,7 +93,7 @@ function draw() {
       link.href = 'https://map.naver.com/p/search/' + encodeURIComponent(item.name);
       link.textContent = '장소 지도'; link.target = '_blank'; link.rel = 'noopener';
       const directions = document.createElement('a');
-      directions.href = mapsLink(item,ordered[index-1]);
+      directions.href = mapsLink(item,ordered[index-1] || (selected.origin && {name:selected.origin}),selected.transport);
       directions.target = '_blank'; directions.rel = 'noopener';
       directions.textContent = '구글 길찾기';
       row.append(link,directions);
@@ -124,7 +138,9 @@ byId('create').onsubmit = event => {
     if (item.result === '방문') excluded.add(item.name);
   }
   const candidates = (examples[region] || []).filter(name => !excluded.has(name));
-  selected = {title:data.get('title'),date,region,excluded:[...excluded],done:false,
+  if (data.get('end') && data.get('end') < date) { byId('status').textContent='도착일은 출발일 이후로 선택하세요.'; return; }
+  selected = {id:crypto.randomUUID(),title:data.get('title'),date,region,end:data.get('end'),
+    origin:data.get('origin'),destination:data.get('destination'),transport:data.get('transport'),solo:data.has('solo'),shortWalk:data.has('shortWalk'),excluded:[...excluded],done:false,
     items:candidates.slice(0,2).map((name,i) => stop(date,name,['09:00','13:00','16:00'][i]))};
   if (!region) selected.items.push(stop(date));
   trips.unshift(selected); save(); draw();
@@ -167,4 +183,16 @@ byId('plan').onclick = () => {
 showRegion('제주');
 if (selected) draw();
 startMaps();
-byId('save-trip').onclick = () => { if (save()) byId('status').textContent = selected.title+' · 여행 일정을 이 브라우저에 저장했습니다.'; };
+byId('offline').onclick = () => {
+  const lines = [selected.title,byId('trip-summary').textContent,'',...[...selected.items]
+    .sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time))
+    .map(item=>[item.date,item.time,item.name,item.locked?'고정':'',item.result].filter(Boolean).join(' · '))];
+  const url = URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/plain;charset=utf-8'}));
+  const link = document.createElement('a'); link.href=url; link.download=selected.title+'-일정표.txt'; link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+byId('day').onchange = draw;
+byId('search-open').onclick = () => {
+  const place = byId('search-place').value.trim() || selected?.region || '';
+  window.open('https://map.naver.com/p/search/'+encodeURIComponent(place+' '+byId('place-kind').value),'_blank','noopener');
+};

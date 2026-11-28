@@ -13,9 +13,10 @@ const ui = id => document.getElementById(id);
 function positionFor(item) {
   return item.coords || placeCoordinates[item.name];
 }
-function mapsLink(target, origin) {
+function mapsLink(target, origin, transport) {
   const url = new URL('https://www.google.com/maps/dir/');
   url.searchParams.set('api','1');
+  if (transport) url.searchParams.set('travelmode',transport);
   const query = p => positionFor(p)?.join(',') || p.name;
   url.searchParams.set('destination',query(target));
   if (origin?.name) url.searchParams.set('origin',query(origin));
@@ -129,7 +130,7 @@ function startMaps() {
   ui('map-config').onsubmit = event => {
     event.preventDefault();
     const id = ui('client-id').value.trim();
-    if (!id) return;
+    if (!id || id.includes('@')) { ui('map-message').textContent = '네이버클라우드 Maps 앱 인증 정보에 표시된 Client ID를 입력하세요.'; return; }
     try { localStorage.setItem('naver-map-client-id',id); }
     catch { ui('map-message').textContent = '브라우저 저장 설정을 확인하세요.'; return; }
     location.reload();
