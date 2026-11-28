@@ -31,7 +31,7 @@ function addSegmentTools(ordered) {
     const changes=[];
     for(const item of ordered.slice(first.selectedIndex,last.selectedIndex+1)){
       const candidate=pool.find(name=>!used.has(name));
-      const preserve=item.locked || item.photo || item.driveFile || item.result==='방문';
+      const preserve=item.mealSearch || item.locked || item.photo || item.driveFile || item.result==='방문';
       const row=document.createElement('p');
       if(preserve || !candidate) row.textContent=item.date+' '+item.time+' · '+item.name+(preserve?' (기존 기록 유지)':' (남은 후보 없음)');
       else {

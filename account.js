@@ -15,7 +15,7 @@ function enterMode(nextMode) {
   byId('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   byId('auth-info').textContent = client ? '' : '회원 서비스 연결 준비 중입니다. 현재 일정은 이 브라우저에 저장할 수 있습니다.';
   byId('auth-submit').disabled = !client;
-  byId('google-login').disabled = !client;
+  byId('google-login').disabled = byId('naver-login').disabled = !client;
 }
 function guestTrips() {
   return JSON.parse(localStorage.getItem(key) || '[]');
@@ -91,10 +91,12 @@ byId('auth-form').onsubmit = async e => {
   } catch(e) { byId('auth-info').textContent = e.message; }
   finally { byId('auth-submit').disabled=false; }
 };
-byId('google-login').onclick = async () => {
-  const {error} = await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:redirect}});
+async function socialLogin(provider) {
+  const {error} = await client.auth.signInWithOAuth({provider,options:{redirectTo:redirect}});
   if (error) byId('auth-info').textContent=error.message;
 };
+byId('google-login').onclick=()=>socialLogin('google');
+byId('naver-login').onclick=()=>socialLogin('custom:naver');
 byId('logout').onclick = async () => {
   const {error} = await client.auth.signOut({scope:'local'});
   if (error) accountNote('로그아웃 실패 · 다시 시도하세요.');

@@ -16,20 +16,24 @@ function stop(date, name='', time='09:00') { return {date,name,time,coords:place
 function draw() {
   const list = byId('list');
   list.replaceChildren();
+  const archive=byId('past-list');archive.replaceChildren();
+  function openTrip(trip){selected=trip;draw();byId('editor').scrollIntoView({block:'start'});}
   for (const trip of trips) {
     const button = document.createElement('button');
     button.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
-    button.onclick = () => { selected = trip; draw(); };
+    button.onclick = () => openTrip(trip);
+    if(trip.done){const past=button.cloneNode(true);past.onclick=button.onclick;archive.append(past);}
     list.append(button);
   }
+  if(!archive.children.length)archive.textContent='완료한 여행이 없습니다.';
   if (!trips.length) list.textContent = '저장된 여행이 없습니다.';
   byId('editor').hidden = !selected;
-  if (!selected) return;
+  if (!selected){forecastRequest?.abort();return;}
   byId('heading').textContent = selected.title;
   byId('finish').textContent = selected.done ? '여행 계획으로 복원' : '지난 여행으로 이동';
   const rows = byId('rows');
   rows.replaceChildren();
-  const preferences = [selected.date, selected.end, selected.origin, selected.destination,
+  const preferences = [selected.date, selected.end,selected.city,selected.zone,selected.currency, selected.origin, selected.destination,
     {driving:'자동차',transit:'대중교통',walking:'도보'}[selected.transport],selected.solo && '혼밥 선호',selected.shortWalk && '짧은 도보 선호'];
   byId('trip-summary').textContent = preferences.filter(Boolean).join(' · ');
   const slots = selected.items.map(item=>item.date+' '+item.time);
@@ -43,7 +47,7 @@ function draw() {
   day.value = dates.includes(before) ? before : '';
   const ordered = selected.items.filter(item=>!day.value || item.date===day.value).sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
   setDetail(selected.region,ordered,true);
-  addSegmentTools(ordered);
+  addSegmentTools(ordered); bindForecast(ordered);
   for (const [index,item] of ordered.entries()) {
     const row = document.createElement('div');
     row.className = 'row';
@@ -131,6 +135,11 @@ function draw() {
       const image = document.createElement('img');
       image.src = item.photo; image.alt = item.name + ' 여행 사진'; row.append(image);
     }
+    if(item.mealSearch){
+      const meal=document.createElement('a');meal.textContent='주변 혼밥 식당 찾기';meal.target='_blank';meal.rel='noopener';
+      meal.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((selected.city || selected.region || selected.destination || '')+' 혼밥 식당');
+      row.append(meal);
+    }
     driveControls(row,item);
     row.append(remove);
     rows.append(row);
@@ -140,18 +149,23 @@ byId('create').onsubmit = event => {
   event.preventDefault();
   const data = new FormData(event.target);
   const date = data.get('date');
-  const region = data.get('region');
+  const foreign=data.get('scope')==='overseas';
+  const region=foreign ? data.get('city').trim() : data.get('region');
+  if(foreign){try{new Intl.DateTimeFormat('ko',{timeZone:data.get('zone').trim()});}catch{byId('status').textContent='현지 시간대를 확인하세요. 예: Asia/Tokyo';return;}}
+  if(data.get('end') && (Date.parse(data.get('end'))-Date.parse(date))/86400000>365){
+    byId('status').textContent='한 여행은 최대 366일로 나누어 등록하세요.';return;
+  }
   const excluded = new Set(String(data.get('omit') || '').split(',').map(s => s.trim()).filter(Boolean));
   if (data.has('skip')) for (const trip of trips) for (const item of trip.items) {
     if (item.result === '방문') excluded.add(item.name);
   }
   const candidates = (examples[region] || []).filter(name => !excluded.has(name));
   if (data.get('end') && data.get('end') < date) { byId('status').textContent='도착일은 출발일 이후로 선택하세요.'; return; }
-  selected = {id:crypto.randomUUID(),title:data.get('title'),date,region,end:data.get('end'),
+  selected = {city:foreign?region:'',zone:foreign?data.get('zone').trim():'Asia/Seoul',currency:foreign?data.get('currency').toUpperCase():'KRW',id:crypto.randomUUID(),title:data.get('title'),date,region,end:data.get('end'),
     origin:data.get('origin'),destination:data.get('destination'),transport:data.get('transport'),solo:data.has('solo'),shortWalk:data.has('shortWalk'),excluded:[...excluded],done:false,
-    items:candidates.slice(0,2).map((name,i) => stop(date,name,['09:00','13:00','16:00'][i]))};
-  if (!region) selected.items.push(stop(date));
-  trips.unshift(selected); save(); draw();
+    items:buildStops(data,candidates,excluded)};
+  if (!selected.items.length) selected.items.push(stop(date));
+  trips.unshift(selected); save(); draw(); byId("journeys").scrollIntoView();
 };
 byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.date || selected.date)); save(); draw(); };
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
@@ -203,4 +217,9 @@ byId('day').onchange = draw;
 byId('search-open').onclick = () => {
   const place = byId('search-place').value.trim() || selected?.region || '';
   window.open('https://map.naver.com/p/search/'+encodeURIComponent(place+' '+byId('place-kind').value),'_blank','noopener');
+};
+byId('create').elements.scope.onchange=e=>{
+  const foreign=e.target.value==='overseas';
+  byId('foreign-fields').disabled=!foreign;byId('foreign-fields').hidden=!foreign;
+  regionMenu.disabled=foreign;
 };
