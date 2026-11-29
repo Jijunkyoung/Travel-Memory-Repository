@@ -17,7 +17,7 @@ function draw() {
   const list = byId('list');
   list.replaceChildren();
   const archive=byId('past-list');archive.replaceChildren();
-  function openTrip(trip){selected=trip;draw();byId('editor').scrollIntoView({block:'start'});}
+  function openTrip(trip){selected=trip;draw();navigatePage('journeys');}
   for (const trip of trips) {
     const button = document.createElement('button');
     button.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
@@ -62,7 +62,7 @@ function draw() {
         setDetail(selected.region,ordered,true);
         pickLocation = item;
         ui('map-message').textContent = map ? '이 장소의 위치를 지도에서 클릭하세요.' : '위치를 지정하려면 네이버지도를 연결하세요.';
-        ui('detail').scrollIntoView({block:'center'});
+        navigatePage('detail');
       };
       row.append(locate);
     }
@@ -165,7 +165,7 @@ byId('create').onsubmit = event => {
     origin:data.get('origin'),destination:data.get('destination'),transport:data.get('transport'),solo:data.has('solo'),shortWalk:data.has('shortWalk'),excluded:[...excluded],done:false,
     items:buildStops(data,candidates,excluded)};
   if (!selected.items.length) selected.items.push(stop(date));
-  trips.unshift(selected); save(); draw(); byId("journeys").scrollIntoView();
+  trips.unshift(selected); save(); draw(); navigatePage('journeys');
 };
 byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.date || selected.date)); save(); draw(); };
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
@@ -200,7 +200,7 @@ byId('plan').onclick = () => {
   regionMenu.value = picker.value;
   const form = byId('create');
   if (!form.elements.title.value) form.elements.title.value = picker.value + ' 여행';
-  form.elements.date.focus();
+  navigatePage('new-trip'); form.elements.date.focus();
 };
 showRegion('제주');
 if (selected) draw();

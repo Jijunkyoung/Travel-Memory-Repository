@@ -4,3 +4,23 @@
 dialog{max-width:min(430px,90vw);border:1px solid #aac1bb;border-radius:16px;padding:24px;color:#183e42}dialog::backdrop{background:#133d4099}dialog form{display:grid;margin-bottom:14px}#conflicts{color:#923b10}header nav{margin:12px 0}button[hidden]{display:none}
 html{scroll-padding-top:18px}.side-menu{position:fixed;inset:0 auto 0 0;width:205px;background:#123e42;color:white;padding:35px 14px;z-index:900}.brand{display:block;color:#fff5d8;font:700 29px serif;text-decoration:none;padding:8px 14px 28px}#feature-menu{display:grid;gap:5px}#feature-menu a{color:#e2efeb;text-decoration:none;border-radius:8px;padding:11px 14px}#feature-menu a:hover,#feature-menu a[aria-current]{background:#28585c;color:white;box-shadow:inset 3px 0 #f7a871}body{padding-left:205px}#menu-toggle{display:none}#setup li{padding:5px 0}#setup li p{margin:4px 0 9px}#past-list{display:flex;gap:8px;flex-wrap:wrap}fieldset[hidden]{display:none}
 @media(max-width:760px){body{padding-left:0}.side-menu{position:sticky;top:0;width:100%;padding:7px 16px;display:flex;align-items:center;justify-content:space-between}.brand{font-size:22px;padding:4px}#menu-toggle{display:block}#feature-menu{display:none;position:absolute;top:100%;left:0;right:0;background:#123e42;padding:8px 16px}#menu-toggle[aria-expanded=true]+#feature-menu{display:grid}html{scroll-padding-top:68px}}
+
+/* A warm paper spread, with a lemon bookmark for the current chapter. */
+:root{--paper:#f5f4e7;--ink:#272923;--bookmark:#fbf48c;--rule:#c9c8b8}
+body{background:var(--paper);color:var(--ink);font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+.side-menu{background:#eeedde;border-right:1px solid var(--rule);color:var(--ink)}
+.brand{color:var(--ink);letter-spacing:-.09em;font-family:serif}
+#feature-menu a{color:var(--ink);border-radius:2px}
+#feature-menu a:hover,#feature-menu a[aria-current]{background:var(--bookmark);color:var(--ink);box-shadow:inset 2px 0 var(--ink)}
+main{max-width:1360px;padding:28px clamp(18px,4vw,66px) 60px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ink);padding:0 0 18px;color:var(--ink)}
+.topbar h1{font:750 clamp(28px,3.8vw,56px)/1.2 Pretendard,system-ui,sans-serif;letter-spacing:-.075em}
+.topbar nav{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#account-note{font-size:.78rem;color:#54574e}#signup,#login{border-radius:100px;padding:7px 15px}#signup{background:transparent;color:var(--ink);border-color:var(--ink)}#login{background:var(--ink)}
+.journal-page{margin:26px 0 0;min-width:0;backface-visibility:hidden}
+.journal-page[hidden]{display:none!important}
+section{background:#fffef6;border-color:var(--rule);border-radius:5px}
+.atlas aside{background:#fffef6}#plan,#save-trip{background:var(--bookmark);color:var(--ink);border:1px solid var(--ink)}
+#journeys>section:first-child{margin-top:0}
+#status:empty{display:none}#status{z-index:2}
+@media(max-width:760px){#feature-menu{background:#eeedde}.topbar{align-items:flex-start}.topbar nav{margin:0;max-width:60%}#account-note{flex-basis:100%;text-align:right}.topbar h1{font-size:26px}.journal-page{margin-top:16px}.side-menu{border-bottom:1px solid var(--rule)}}

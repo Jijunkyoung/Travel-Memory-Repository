@@ -82,9 +82,9 @@ function focusStop(index, fromMarker=false) {
   if (tripView) {
     const rows = [...document.querySelectorAll('#rows .row')];
     rows.forEach((row,i)=>row.classList.toggle('current-stop',i===index));
-    if (fromMarker) rows[index]?.scrollIntoView({block:'center'});
+    if (fromMarker) {navigatePage('journeys'); rows[index]?.scrollIntoView({block:'center'});}
   }
-  if (!fromMarker) ui('detail').scrollIntoView({block:'center'});
+  if (!fromMarker) navigatePage('detail');
 }
 function assignPosition(coords) {
   if (!pickLocation || !tripView) return;
