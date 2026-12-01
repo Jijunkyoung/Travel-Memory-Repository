@@ -1,5 +1,5 @@
 // Set the domain-restricted public Maps Client ID here for all visitors.
-const siteMapClientId = '';
+const siteMapClientId = '2c29xgnerl';
 let map;
 let markers = [];
 let openMap = false;
