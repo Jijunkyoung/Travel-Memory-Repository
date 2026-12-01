@@ -6,7 +6,11 @@ try { trips = JSON.parse(localStorage.getItem(key) || '[]'); if (!Array.isArray(
 catch { usable = false; byId('status').textContent = '저장 자료를 열 수 없습니다. 브라우저 저장 설정을 확인하세요.'; }
 let selected = trips[0];
 let previousTrip;
+let chosenCity='';
+
+
 const examples = { ...destinations, '밀양':['영남루','밀양아리랑대공원'], '경주':['대릉원','동궁과 월지'] };
+for(const cities of Object.values(cityPlaces))Object.assign(examples,cities);
 function save() {
   if (typeof memberMode !== 'undefined' && memberMode()) { byId('status').textContent='편집 중 · 여행 일정 저장을 눌러 계정에 저장하세요.'; return true; }
   try { if (!usable) throw Error(); localStorage.setItem(key, JSON.stringify(trips)); byId('status').textContent = '이 브라우저에 저장됨'; return true; }
@@ -28,6 +32,7 @@ function draw() {
   if(!archive.children.length)archive.textContent='완료한 여행이 없습니다.';
   if (!trips.length) list.textContent = '저장된 여행이 없습니다.';
   byId('editor').hidden = !selected;
+  byId('map-add').hidden=!selected;
   if (!selected){forecastRequest?.abort();return;}
   byId('heading').textContent = selected.title;
   byId('finish').textContent = selected.done ? '여행 계획으로 복원' : '지난 여행으로 이동';
@@ -74,7 +79,7 @@ function draw() {
       else input.type = type;
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { if (field === 'name') {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
+      input.onchange = () => { if (field === 'name' && !item.mapAdded) {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
       wrapper.append(input);
       row.append(wrapper);
     }
@@ -163,7 +168,8 @@ byId('create').onsubmit = event => {
   const data = new FormData(event.target);
   const date = data.get('date');
   const foreign=data.get('scope')==='overseas';
-  const region=foreign ? data.get('city').trim() : data.get('region');
+  const region=foreign ? data.get('city').trim() : chosenCity;
+  if(!foreign && !region){byId('map-message').textContent='시·도와 세부 도시를 먼저 선택하세요.';byId('province').focus();return;}
   if(foreign){try{new Intl.DateTimeFormat('ko',{timeZone:data.get('zone').trim()});}catch{byId('status').textContent='현지 시간대를 확인하세요. 예: Asia/Tokyo';return;}}
   if(data.get('end') && (Date.parse(data.get('end'))-Date.parse(date))/86400000>365){
     byId('status').textContent='한 여행은 최대 366일로 나누어 등록하세요.';return;
@@ -184,22 +190,61 @@ byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.da
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
 draw();
 
-Object.assign(examples,destinations);
+
 const regionMenu = byId('create').elements.region;
-for(const region of Object.keys(destinations))regionMenu.add(new Option(region,region));
-function showRegion(region) {
+const province=byId('province'),cityChoice=byId('city-choice');
+for(const region of Object.keys(cityPlaces))province.add(new Option(region,region));
+function showRegion(region){
   byId('editor').hidden=true;
-  setDetail(region,(examples[region] || []).map(name=>({name})),false);
+  byId('map-add').hidden=true;
+  setDetail(region,[],false);
 }
-function selectArea(name){
+function selectArea(region){
+  chosenCity='';
+  province.value=region;
+  cityChoice.replaceChildren(new Option('도시 선택',''));
+  for(const city of Object.keys(cityPlaces[region] || {}))cityChoice.add(new Option(city,city));
+  cityChoice.disabled=!region;
+  byId('create').elements.scope.value='KR';
+  byId('foreign-fields').disabled=true;byId('foreign-fields').hidden=true;
+  byId('recommend').disabled=true;
+  byId('trip-options').open=false;
+  showRegion(region);
+}
+function chooseCity(city){
+  if(!city){selectArea(province.value);return;}
+  chosenCity=city;cityChoice.value=city;
+  byId('recommend').disabled=false;
+  byId('trip-options').open=false;
+  byId('map-add').hidden=true;byId('editor').hidden=true;
+  setDetail(city,cityPlaces[province.value][city].map(name=>({name})),false);
+  byId('map-message').textContent=city+' 선택됨 · 일정 추천을 눌러 여행 날짜를 선택하세요.';
+}
+byId('recommend').onclick=()=>{
   const form=byId('create');
-  form.elements.scope.value='KR';byId('foreign-fields').disabled=true;byId('foreign-fields').hidden=true;
-  regionMenu.disabled=false;regionMenu.value=name;
-  byId('trip-options').open=true;showRegion(name);
-}
+  byId('trip-options').open=true;
+  form.elements.title.value=chosenCity+' 여행';
+  form.elements.date.focus();
+};
+province.onchange=()=>selectArea(province.value);
+cityChoice.onchange=()=>chooseCity(cityChoice.value);
 byId('nation').onclick=()=>selectArea('');
-regionMenu.onchange=()=>showRegion(regionMenu.value);
-showRegion(regionMenu.value);
+function appendMapStop(coords){
+  const last=[...selected.items].sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time)).at(-1);
+  const when=new Date((last?.date || selected.date)+'T'+(last?.time || '09:00')+':00Z');
+  when.setUTCMinutes(when.getUTCMinutes()+30);
+  const stamp=when.toISOString();
+  selected.items.push({...stop(stamp.slice(0,10),'추가 장소 '+(selected.items.length+1),stamp.slice(11,16)),coords,mapAdded:true});
+  if(selected.end && stamp.slice(0,10)>selected.end)selected.end=stamp.slice(0,10);
+  byId('day').value='';
+  save();draw();
+}
+byId('map-add').onclick=()=>{
+  if(!map){byId('map-message').textContent='지도가 준비된 후 다시 눌러주세요.';return;}
+  pickLocation=pickLocation==='append'?null:'append';
+  byId('map-message').textContent=pickLocation?'추가할 위치를 지도에서 클릭하세요. 다시 누르면 취소합니다.':'일정 추가를 취소했습니다.';
+};
+selectArea('');
 if (selected) draw();
 startMaps();
 byId('offline').onclick = () => {

@@ -47,7 +47,7 @@ function renderPins() {
     const coords = positionFor(item);
     if (!coords) return;
     const prior=detailStops[i-1];
-    if(prior && prior.date===item.date && positionFor(prior)){
+    if(tripView && prior && positionFor(prior)){
       const leg=[positionFor(prior),coords];
       routeLines.push(openMap ? L.polyline(leg,{color:'#216466',weight:3,dashArray:'6 6'}).addTo(map) :
         new naver.maps.Polyline({map,path:leg.map(p=>new naver.maps.LatLng(...p)),strokeColor:'#216466',strokeWeight:3,strokeStyle:'shortdash'}));
@@ -75,18 +75,26 @@ function renderPins() {
     if (openMap) map.setView(center,zoom);
     else { map.setCenter(new naver.maps.LatLng(...center)); map.setZoom(zoom); }
   }
-  if(!detailRegion && !tripView){
-    for(const [name,coords] of Object.entries(regionLabels)){
+  if(!tripView && (!detailRegion || !chosenCity)){
+    const labels=detailRegion ? Object.fromEntries(Object.entries(cityPlaces[detailRegion] || {}).map(([name,places])=>[name,placeCoordinates[places[0]]])) : regionLabels;
+    for(const [name,coords] of Object.entries(labels)){
       const content='<span class="region-tag">'+name+'</span>';
       if(openMap){
         const marker=L.marker(coords,{title:name,icon:L.divIcon({html:content,className:'',iconSize:[40,22]})}).addTo(map);
-        marker.on('click',()=>selectArea(name));markers.push(marker);
+        marker.on('click',()=>detailRegion ? chooseCity(name) : selectArea(name));markers.push(marker);
       }else{
         const marker=new naver.maps.Marker({map,title:name,position:new naver.maps.LatLng(...coords),icon:{content}});
-        naver.maps.Event.addListener(marker,'click',()=>selectArea(name));markers.push(marker);
+        naver.maps.Event.addListener(marker,'click',()=>detailRegion ? chooseCity(name) : selectArea(name));markers.push(marker);
       }
     }
-    ui('map-message').textContent='지도에서 여행할 지역을 선택하세요.';return;
+    if(detailRegion){
+      const centers=Object.values(labels);
+      if(centers.length>1){
+        if(openMap)map.fitBounds(centers,{padding:[45,45],maxZoom:11});
+        else {const bounds=new naver.maps.LatLngBounds();centers.forEach(p=>bounds.extend(new naver.maps.LatLng(...p)));map.fitBounds(bounds);}
+      }else if(centers.length){if(openMap)map.setView(centers[0],10);else map.setCenter(new naver.maps.LatLng(...centers[0]));}
+    }
+    ui('map-message').textContent=detailRegion?'지도에서 여행할 도시를 선택하세요.':'지도에서 시·도를 선택하세요.';return;
   }
   ui('map-message').textContent = '지도에 표시한 장소 '+points.length+' / '+detailStops.length+(routeLines.length?' · 점선은 방문 순서':'');
 }
@@ -110,6 +118,7 @@ function focusStop(index, fromMarker=false) {
 }
 function assignPosition(coords) {
   if (!pickLocation || !tripView) return;
+  if(pickLocation==='append'){appendMapStop(coords);return;}
   pickLocation.coords = coords;
   pickLocation = null;
   save(); draw();

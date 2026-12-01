@@ -26,3 +26,15 @@ section{background:#fffef6;border-color:var(--rule);border-radius:5px}
 @media(max-width:760px){#feature-menu{background:#eeedde}.topbar{align-items:flex-start}.topbar nav{margin:0;max-width:60%}#account-note{flex-basis:100%;text-align:right}.topbar h1{font-size:26px}.journal-page{margin-top:16px}.side-menu{border-bottom:1px solid var(--rule)}}
 #planner>section{margin:14px 0}#planner #canvas{height:clamp(340px,54vh,600px)}.schedule-scroll{max-width:100%;overflow-x:auto;margin:18px 0}.schedule{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.schedule th,.schedule-stop td{white-space:nowrap;padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule)}.schedule th{font-size:.82rem;background:#eeeede}.schedule-stop td{background:#fffef6}.schedule th:first-child,.schedule-stop td:first-child{position:sticky;left:0;z-index:1}.schedule button{padding:.3rem .65rem}.schedule .place-link{background:transparent;color:#185c60;border:0;text-decoration:underline}.schedule .current-stop td{background:#fbf5b4}.schedule [hidden]{display:none!important}.schedule .row{padding:14px}#editor details,#editor #local-search{margin-block:8px}.schedule-scroll:focus-visible{outline:2px solid #195c60}
 .region-tag{display:inline-block;white-space:nowrap;border:1px solid #64796f;border-radius:12px;background:#fffef4;color:#214647;padding:2px 7px;font-size:12px;font-weight:bold}#trip-options>summary{font-size:1.25rem;font-weight:700;cursor:pointer}#trip-options[open]>summary{margin-bottom:16px}
+
+:root{--paper:#f3e7d5;--ink:#392c24;--bookmark:#dfbb95;--rule:#cebaa0}
+.side-menu,#feature-menu{background:#eadbc5}
+section,.schedule-stop td{background:#fff8ec}
+.schedule th{background:#eadbc5}
+.area-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
+.area-controls label{display:grid;gap:.25rem}
+body button:not(.leaflet-control):not(.place-link),#login,#signup,#save-trip{
+ background:linear-gradient(#edcfab,#d5ad83);color:#382619;border:1px solid #b58f69;border-radius:9px;
+ box-shadow:inset 0 1px 0 #fff2df,0 3px 0 #ad8562,0 4px 7px #67452722}
+body button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 1px 3px #936c48}
+button:disabled{opacity:.6} .area-controls [hidden]{display:none}
