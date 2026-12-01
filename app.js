@@ -50,21 +50,23 @@ function draw() {
   const dates = [...new Set(selected.items.map(item=>item.date).filter(Boolean))].sort();
   day.replaceChildren(new Option('전체 일정',''),...dates.map(date=>new Option(date,date)));
   day.value = dates.includes(before) ? before : '';
-  const ordered = selected.items.filter(item=>!day.value || item.date===day.value).sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
-  setDetail(selected.region,ordered,true);
+  const chronology = [...selected.items].sort((a,b) => (a.date+' '+a.time).localeCompare(b.date+' '+b.time));
+  const numbers = new Map(chronology.map((item,index)=>[item,index+1]));
+  const ordered = chronology.filter(item=>!day.value || item.date===day.value);
+  setDetail(selected.region,ordered,true,numbers);
   addSegmentTools(ordered); bindForecast(ordered);
   for (const [index,item] of ordered.entries()) {
     const row = document.createElement('div');
     row.className = 'row';
     const focus = document.createElement('button');
-    focus.textContent = (index+1)+' · 지도 보기';
-    focus.onclick = () => { setDetail(selected.region,ordered,true); focusStop(index); };
+    focus.textContent = numbers.get(item)+' · 지도 보기';
+    focus.onclick = () => { setDetail(selected.region,ordered,true,numbers); focusStop(index); };
     row.append(focus);
     if (!item.locked) {
       const locate = document.createElement('button');
       locate.textContent = '지도에서 위치 지정';
       locate.onclick = () => {
-        setDetail(selected.region,ordered,true);
+        setDetail(selected.region,ordered,true,numbers);
         pickLocation = item;
         ui('map-message').textContent = map ? '이 장소의 위치를 지도에서 클릭하세요.' : '위치를 지정하려면 네이버지도를 연결하세요.';
         byId('canvas').scrollIntoView({block:'center'});
@@ -78,8 +80,9 @@ function draw() {
       if (type === 'select') for (const value of ['미기록','방문','건너뜀']) input.add(new Option(value,value));
       else input.type = type;
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
+      input.required = type === 'date' || type === 'time';
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { if (field === 'name' && !item.mapAdded) {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
+      input.onchange = () => { if (!input.reportValidity()) return; if (field === 'name' && !item.mapAdded) {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
       wrapper.append(input);
       row.append(wrapper);
     }
@@ -155,7 +158,7 @@ function draw() {
     expand.setAttribute('aria-expanded','false');
     expand.onclick=()=>{editRow.hidden=!editRow.hidden;expand.setAttribute('aria-expanded',String(!editRow.hidden));expand.textContent=editRow.hidden?'수정':'닫기';};
     summary.insertCell().append(expand);
-    for(const value of [index+1,item.date,item.time])summary.insertCell().textContent=value;
+    for(const value of [numbers.get(item),item.date,item.time])summary.insertCell().textContent=value;
     const place=document.createElement('button');place.className='place-link';place.textContent=item.name || '장소 입력';
     place.onclick=focus.onclick;summary.insertCell().append(place);
     summary.insertCell().textContent=({driving:'자동차',walking:'도보',transit:'대중교통'})[item.transport || selected.transport] || '미지정';
@@ -191,7 +194,6 @@ byId('finish').onclick = () => { selected.done = !selected.done; save(); draw();
 draw();
 
 
-const regionMenu = byId('create').elements.region;
 const province=byId('province'),cityChoice=byId('city-choice');
 for(const region of Object.keys(cityPlaces))province.add(new Option(region,region));
 function showRegion(region){
@@ -263,5 +265,8 @@ byId('search-open').onclick = () => {
 byId('create').elements.scope.onchange=e=>{
   const foreign=e.target.value==='overseas';
   byId('foreign-fields').disabled=!foreign;byId('foreign-fields').hidden=!foreign;
-  regionMenu.disabled=foreign; showRegion(foreign?'':regionMenu.value);
+  if(foreign){showRegion('');return;}
+  const city=chosenCity;
+  selectArea(province.value);
+  if(city){chooseCity(city);byId('trip-options').open=true;}
 };

@@ -7,6 +7,7 @@ let routeLines = [];
 const regionLabels={서울:[37.57,126.98],부산:[35.18,129.08],대구:[35.87,128.6],인천:[37.45,126.7],광주:[35.16,126.85],대전:[36.35,127.38],울산:[35.54,129.31],세종:[36.5,127.27],경기:[37.27,127.01],강원:[37.88,127.73],충북:[36.64,127.49],충남:[36.66,126.67],전북:[35.82,127.11],전남:[34.82,126.46],경북:[36.58,128.5],경남:[35.24,128.69],제주:[33.49,126.5]};
 let openMap = false;
 let detailStops = [];
+let stopNumbers = new Map();
 let detailRegion = '';
 let tripView = false;
 let pickLocation = null;
@@ -25,7 +26,8 @@ function mapsLink(target, origin, transport) {
   if (origin?.name) url.searchParams.set('origin',query(origin));
   return url.href;
 }
-function setDetail(region, items, isTrip) {
+function setDetail(region, items, isTrip, numbers = new Map()) {
+  stopNumbers = numbers;
   detailRegion = region;
   detailStops = items;
   tripView = isTrip;
@@ -53,7 +55,7 @@ function renderPins() {
         new naver.maps.Polyline({map,path:leg.map(p=>new naver.maps.LatLng(...p)),strokeColor:'#216466',strokeWeight:3,strokeStyle:'shortdash'}));
     }
     points.push(coords);
-    const content = '<span class="pin">'+(i+1)+'</span>';
+    const content = '<span class="pin">'+(stopNumbers.get(item) ?? i+1)+'</span>';
     if (openMap) {
       markers[i] = L.marker(coords,{title:item.name,icon:L.divIcon({html:content,className:'',iconSize:[32,32]})}).addTo(map);
       markers[i].on('click',()=>focusStop(i,true));
@@ -108,7 +110,7 @@ function focusStop(index, fromMarker=false) {
     else { map.setCenter(marker.getPosition()); map.setZoom(15); }
     markers.forEach((m,i)=>openMap ? m.setZIndexOffset(i===index ? 100 : 0) : m.setZIndex(i===index ? 100 : 0));
   }
-  ui('map-message').textContent = (index+1)+'. '+item.name + (marker ? '' : ' · '+(map ? '위치 지정 필요' : '네이버지도 연결 필요'));
+  ui('map-message').textContent = (stopNumbers.get(item) ?? index+1)+'. '+item.name + (marker ? '' : ' · '+(map ? '위치 지정 필요' : '네이버지도 연결 필요'));
   if (tripView) {
     const rows = [...document.querySelectorAll('#rows .schedule-stop')];
     rows.forEach((row,i)=>row.classList.toggle('current-stop',i===index));
