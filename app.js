@@ -17,7 +17,7 @@ function draw() {
   const list = byId('list');
   list.replaceChildren();
   const archive=byId('past-list');archive.replaceChildren();
-  function openTrip(trip){selected=trip;draw();navigatePage('journeys');}
+  function openTrip(trip){selected=trip;draw();navigatePage('planner');}
   for (const trip of trips) {
     const button = document.createElement('button');
     button.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
@@ -62,7 +62,7 @@ function draw() {
         setDetail(selected.region,ordered,true);
         pickLocation = item;
         ui('map-message').textContent = map ? '이 장소의 위치를 지도에서 클릭하세요.' : '위치를 지정하려면 네이버지도를 연결하세요.';
-        navigatePage('detail');
+        byId('canvas').scrollIntoView({block:'center'});
       };
       row.append(locate);
     }
@@ -142,7 +142,20 @@ function draw() {
     }
     driveControls(row,item);
     row.append(remove);
-    rows.append(row);
+    const summary=document.createElement('tr');
+    summary.className='schedule-stop';
+    const expand=document.createElement('button');expand.textContent='수정';
+    const editRow=document.createElement('tr');editRow.hidden=true;
+    editRow.insertCell().colSpan=7;editRow.cells[0].append(row);
+    expand.setAttribute('aria-expanded','false');
+    expand.onclick=()=>{editRow.hidden=!editRow.hidden;expand.setAttribute('aria-expanded',String(!editRow.hidden));expand.textContent=editRow.hidden?'수정':'닫기';};
+    summary.insertCell().append(expand);
+    for(const value of [index+1,item.date,item.time])summary.insertCell().textContent=value;
+    const place=document.createElement('button');place.className='place-link';place.textContent=item.name || '장소 입력';
+    place.onclick=focus.onclick;summary.insertCell().append(place);
+    summary.insertCell().textContent=({driving:'자동차',walking:'도보',transit:'대중교통'})[item.transport || selected.transport] || '미지정';
+    summary.insertCell().textContent=item.result;
+    rows.append(summary,editRow);
   }
 }
 byId('create').onsubmit = event => {
@@ -165,7 +178,7 @@ byId('create').onsubmit = event => {
     origin:data.get('origin'),destination:data.get('destination'),transport:data.get('transport'),solo:data.has('solo'),shortWalk:data.has('shortWalk'),excluded:[...excluded],done:false,
     items:buildStops(data,candidates,excluded)};
   if (!selected.items.length) selected.items.push(stop(date));
-  trips.unshift(selected); save(); draw(); navigatePage('journeys');
+  trips.unshift(selected); save(); draw(); byId('trip-options').open=false; navigatePage('planner');
 };
 byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.date || selected.date)); save(); draw(); };
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
@@ -173,36 +186,20 @@ draw();
 
 Object.assign(examples,destinations);
 const regionMenu = byId('create').elements.region;
-const picker = byId('picker');
-for (const region of Object.keys(destinations)) {
-  picker.add(new Option(region,region));
-  regionMenu.add(new Option(region,region));
-}
+for(const region of Object.keys(destinations))regionMenu.add(new Option(region,region));
 function showRegion(region) {
-  picker.value = region;
-  setDetail(region,destinations[region].map(name=>({name})),false);
-  byId('area').textContent = region;
-  document.querySelectorAll('[data-region]').forEach(path => path.classList.toggle('active',path.dataset.region === region));
-  byId('places').replaceChildren(...destinations[region].map(name => {
-    const li = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = 'https://map.naver.com/p/search/' + encodeURIComponent(name);
-    link.target = '_blank'; link.rel = 'noopener'; link.textContent = name;
-    li.append(link); return li;
-  }));
+  byId('editor').hidden=true;
+  setDetail(region,(examples[region] || []).map(name=>({name})),false);
 }
-for (const path of document.querySelectorAll('[data-region]')) {
-  path.onclick = () => showRegion(path.dataset.region);
-  path.onkeydown = e => { if (['Enter',' '].includes(e.key)) {e.preventDefault();path.onclick();} };
+function selectArea(name){
+  const form=byId('create');
+  form.elements.scope.value='KR';byId('foreign-fields').disabled=true;byId('foreign-fields').hidden=true;
+  regionMenu.disabled=false;regionMenu.value=name;
+  byId('trip-options').open=true;showRegion(name);
 }
-picker.onchange = () => showRegion(picker.value);
-byId('plan').onclick = () => {
-  regionMenu.value = picker.value;
-  const form = byId('create');
-  if (!form.elements.title.value) form.elements.title.value = picker.value + ' 여행';
-  navigatePage('new-trip'); form.elements.date.focus();
-};
-showRegion('제주');
+byId('nation').onclick=()=>selectArea('');
+regionMenu.onchange=()=>showRegion(regionMenu.value);
+showRegion(regionMenu.value);
 if (selected) draw();
 startMaps();
 byId('offline').onclick = () => {
@@ -221,5 +218,5 @@ byId('search-open').onclick = () => {
 byId('create').elements.scope.onchange=e=>{
   const foreign=e.target.value==='overseas';
   byId('foreign-fields').disabled=!foreign;byId('foreign-fields').hidden=!foreign;
-  regionMenu.disabled=foreign;
+  regionMenu.disabled=foreign; showRegion(foreign?'':regionMenu.value);
 };

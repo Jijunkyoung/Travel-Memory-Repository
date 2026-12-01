@@ -27,7 +27,7 @@ async function changeAccount(session) {
   const epoch = ++accountEpoch;
   clearDrive();
   accountId = id;
-  trips = []; selected = undefined; draw(); showRegion(picker.value);
+  trips = []; selected = undefined; draw(); showRegion(regionMenu.value);
   byId('logout').hidden = !id;
   byId('signup').hidden = byId('login').hidden = !!id;
   byId('import-trips').hidden = !id;

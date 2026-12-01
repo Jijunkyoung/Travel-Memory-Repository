@@ -2,6 +2,9 @@
 const siteMapClientId = '2c29xgnerl';
 let map;
 let markers = [];
+let routeLines = [];
+// Regional label positions for the national overview.
+const regionLabels={서울:[37.57,126.98],부산:[35.18,129.08],대구:[35.87,128.6],인천:[37.45,126.7],광주:[35.16,126.85],대전:[36.35,127.38],울산:[35.54,129.31],세종:[36.5,127.27],경기:[37.27,127.01],강원:[37.88,127.73],충북:[36.64,127.49],충남:[36.66,126.67],전북:[35.82,127.11],전남:[34.82,126.46],경북:[36.58,128.5],경남:[35.24,128.69],제주:[33.49,126.5]};
 let openMap = false;
 let detailStops = [];
 let detailRegion = '';
@@ -28,7 +31,7 @@ function setDetail(region, items, isTrip) {
   tripView = isTrip;
   focusedStop = -1;
   pickLocation = null;
-  ui('map-heading').textContent = isTrip ? '여행 일정 지도' : region + ' 여행지도';
+  ui('map-heading').textContent = isTrip ? '여행 일정 지도' : (region || '전국') + ' 여행지도';
   ui('map-region').textContent = region || '국내 여행';
   ui('map-region').href = 'https://map.naver.com/p/search/' + encodeURIComponent(region || '대한민국');
   renderPins();
@@ -37,10 +40,18 @@ function renderPins() {
   if (!map) return;
   markers.forEach(marker => openMap ? marker.remove() : marker.setMap(null));
   markers = [];
+  routeLines.forEach(line=>openMap ? line.remove() : line.setMap(null));
+  routeLines=[];
   const points = [];
   detailStops.forEach((item,i) => {
     const coords = positionFor(item);
     if (!coords) return;
+    const prior=detailStops[i-1];
+    if(prior && prior.date===item.date && positionFor(prior)){
+      const leg=[positionFor(prior),coords];
+      routeLines.push(openMap ? L.polyline(leg,{color:'#216466',weight:3,dashArray:'6 6'}).addTo(map) :
+        new naver.maps.Polyline({map,path:leg.map(p=>new naver.maps.LatLng(...p)),strokeColor:'#216466',strokeWeight:3,strokeStyle:'shortdash'}));
+    }
     points.push(coords);
     const content = '<span class="pin">'+(i+1)+'</span>';
     if (openMap) {
@@ -59,14 +70,25 @@ function renderPins() {
       map.fitBounds(bounds);
     }
   } else {
-    const path = [...document.querySelectorAll('[data-region]')].find(p => p.dataset.region === detailRegion);
-    const box = path?.getBBox();
-    const center = points[0] || (box ? [38.75-(box.y+box.height/2)/102,124.5+(box.x+box.width/2)/86] : [36.3,127.8]);
-    const zoom = points.length ? 14 : box ? 9 : 7;
+    const center = points[0] || regionLabels[detailRegion] || [36.1,127.8];
+    const zoom = points.length ? 14 : regionLabels[detailRegion] ? 9 : 7;
     if (openMap) map.setView(center,zoom);
     else { map.setCenter(new naver.maps.LatLng(...center)); map.setZoom(zoom); }
   }
-  ui('map-message').textContent = '지도에 표시한 장소 '+points.length+' / '+detailStops.length;
+  if(!detailRegion && !tripView){
+    for(const [name,coords] of Object.entries(regionLabels)){
+      const content='<span class="region-tag">'+name+'</span>';
+      if(openMap){
+        const marker=L.marker(coords,{title:name,icon:L.divIcon({html:content,className:'',iconSize:[40,22]})}).addTo(map);
+        marker.on('click',()=>selectArea(name));markers.push(marker);
+      }else{
+        const marker=new naver.maps.Marker({map,title:name,position:new naver.maps.LatLng(...coords),icon:{content}});
+        naver.maps.Event.addListener(marker,'click',()=>selectArea(name));markers.push(marker);
+      }
+    }
+    ui('map-message').textContent='지도에서 여행할 지역을 선택하세요.';return;
+  }
+  ui('map-message').textContent = '지도에 표시한 장소 '+points.length+' / '+detailStops.length+(routeLines.length?' · 점선은 방문 순서':'');
 }
 function focusStop(index, fromMarker=false) {
   focusedStop = index;
@@ -80,11 +102,11 @@ function focusStop(index, fromMarker=false) {
   }
   ui('map-message').textContent = (index+1)+'. '+item.name + (marker ? '' : ' · '+(map ? '위치 지정 필요' : '네이버지도 연결 필요'));
   if (tripView) {
-    const rows = [...document.querySelectorAll('#rows .row')];
+    const rows = [...document.querySelectorAll('#rows .schedule-stop')];
     rows.forEach((row,i)=>row.classList.toggle('current-stop',i===index));
-    if (fromMarker) {navigatePage('journeys'); rows[index]?.scrollIntoView({block:'center'});}
+    if (fromMarker) {rows[index]?.scrollIntoView({block:'center'});}
   }
-  if (!fromMarker) navigatePage('detail');
+  if (!fromMarker) ui('canvas').scrollIntoView({block:'center'});
 }
 function assignPosition(coords) {
   if (!pickLocation || !tripView) return;
@@ -96,7 +118,7 @@ function openBasicMap() {
   if (openMap) return;
   ui('canvas').hidden = false;
   openMap = true;
-  markers = [];
+  markers = []; routeLines=[];
   map = L.map('canvas');
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
     maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -115,6 +137,7 @@ function connectMap(clientId) {
   script.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+encodeURIComponent(clientId);
   script.onerror = failed;
   script.onload = () => {
+    if(openMap)return;
     if (!window.naver?.maps?.Map) return failed();
     ui('canvas').hidden = false;
     map = new naver.maps.Map('canvas',{center:new naver.maps.LatLng(36.3,127.8),zoom:7});
@@ -125,7 +148,7 @@ function connectMap(clientId) {
 }
 function startMaps() {
   let clientId = siteMapClientId;
-  try { clientId ||= localStorage.getItem('naver-map-client-id'); } catch {}
+  try { clientId = localStorage.getItem('naver-map-client-id') || clientId; } catch {}
   if (clientId) connectMap(clientId); else openBasicMap();
   ui('map-config').onsubmit = event => {
     event.preventDefault();
