@@ -3,6 +3,7 @@ let client;
 let accountId = null;
 let accountEpoch = 0;
 let writing = false;
+const deletedTripIds = new Set();
 let mode = 'login';
 let ready = false;
 const accountNote = text => { byId('account-note').textContent = text; };
@@ -27,6 +28,7 @@ async function changeAccount(session) {
   const epoch = ++accountEpoch;
   clearDrive();
   accountId = id;
+  deletedTripIds.clear();
   trips = []; selected = undefined; draw(); selectArea('');
   byId('logout').hidden = !id;
   byId('signup').hidden = byId('login').hidden = !!id;
@@ -40,7 +42,8 @@ async function changeAccount(session) {
       loaded = data.map(row=>({...row.body,id:row.id,revision:row.revision}));
     } else loaded = guestTrips();
     if (epoch !== accountEpoch) return;
-    trips = loaded; selected = trips[0]; ready = true; draw();
+    for (const trip of loaded) if (trip.deleted) deletedTripIds.add(trip.id);
+    trips = loaded.filter(trip => !trip.deleted); selected = trips[0]; ready = true; draw();
     accountNote(id ? session.user.email+' · 회원 일정' : '비회원 · 이 브라우저에 저장');
   } catch {
     if (epoch === accountEpoch) accountNote('일정을 불러오지 못했습니다. 연결을 확인한 뒤 새로고침하세요.');
@@ -56,6 +59,27 @@ async function persistTrip(trip) {
   const {data,error} = await query.select('revision').single();
   if (error || !data) throw Error('저장 실패 · 연결 상태 또는 다른 기기에서 수정한 내역을 확인하세요.');
   trip.revision = data.revision;
+}
+async function hideMemberTrip(trip) {
+  if (!ready || writing) {
+    byId('status').textContent = '진행 중인 저장이 끝난 뒤 다시 삭제하세요.';
+    return false;
+  }
+  if (!trip.revision) return true;
+  const epoch = accountEpoch;
+  writing = true;
+  try {
+    // Keep a tombstone so stale editors and imports cannot recreate this record.
+    const {error, data} = await client.from('travel_journals')
+      .update({body:{deleted:true},revision:trip.revision+1})
+      .eq('owner',accountId).eq('id',trip.id).eq('revision',trip.revision)
+      .select('id').single();
+    if (error || !data) throw Error();
+    if (epoch === accountEpoch) deletedTripIds.add(trip.id);
+    return true;
+  } finally {
+    writing = false;
+  }
 }
 async function saveCurrent() {
   if (!selected || writing) return;
@@ -112,7 +136,7 @@ byId('import-trips').onclick = async () => {
     let count = 0;
     for (const draft of drafts) {
       if (epoch!==accountEpoch) return;
-      if (trips.some(t=>t.id===draft.id)) continue;
+      if (deletedTripIds.has(draft.id) || trips.some(t=>t.id===draft.id)) continue;
       const copy=structuredClone(draft); delete copy.revision;
       await persistTrip(copy);
       if (epoch!==accountEpoch) return;

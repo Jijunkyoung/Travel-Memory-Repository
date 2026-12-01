@@ -38,3 +38,39 @@ body button:not(.leaflet-control):not(.place-link),#login,#signup,#save-trip{
  box-shadow:inset 0 1px 0 #fff2df,0 3px 0 #ad8562,0 4px 7px #67452722}
 body button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 1px 3px #936c48}
 button:disabled{opacity:.6} .area-controls [hidden]{display:none}
+
+.trip-list-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.trip-list-entry button:first-child { min-width: 0; overflow-wrap: anywhere; text-align: left; }
+.trip-list-entry button:last-child { flex: 0 0 auto; }
+.page-turn-overlay {
+  position: fixed;
+  z-index: 800;
+  overflow: hidden;
+  pointer-events: none;
+}
+.page-turn-paper {
+  position: absolute;
+  inset: -8% -4% -8% auto;
+  width: 82%;
+  border-radius: 38% 0 0 34% / 10% 0 0 13%;
+  background: linear-gradient(104deg, #9f7a56 0%, #e0c29d 5%, #fff8ec 13%, #fffaf1 22%, #ebd4b7 58%, #d0ae87 88%, #b28a61 100%);
+  box-shadow: -14px 4px 20px #51331869, inset 8px 0 16px #b18a66a8;
+  transform-origin: left center;
+}
+.page-turn-overlay.backwards .page-turn-paper {
+  inset: -8% auto -8% -4%;
+  border-radius: 0 38% 34% 0 / 0 10% 13% 0;
+  background: linear-gradient(256deg, #9f7a56 0%, #e0c29d 5%, #fff8ec 13%, #fffaf1 22%, #ebd4b7 58%, #d0ae87 88%, #b28a61 100%);
+  box-shadow: 14px 4px 20px #51331869, inset -8px 0 16px #b18a66a8;
+  transform-origin: right center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-turn-overlay { display: none; }
+}

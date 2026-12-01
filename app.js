@@ -17,17 +17,65 @@ function save() {
   catch { byId('status').textContent = '저장 실패. 창을 닫으면 변경 사항이 사라질 수 있습니다.'; }
 }
 function stop(date, name='', time='09:00') { return {date,name,time,coords:placeCoordinates[name],locked:false,result:'미기록'}; }
-function draw() {
+function stopDuration(item) {
+  return item.duration ?? (item.mealSearch ? 45 : item.mapAdded || !item.name ? 30 : 60);
+}
+function stopEnd(item) {
+  const [hours, minutes] = item.time.split(':').map(Number);
+  const total = hours * 60 + minutes + stopDuration(item);
+  const time = [Math.floor(total / 60) % 24, total % 60].map(value => String(value).padStart(2, '0')).join(':');
+  return {time, nextDay: total >= 1440};
+}
+function timeRange(item) {
+  const end = stopEnd(item);
+  return item.time + ' ~ ' + (end.nextDay ? '다음 날 ' : '') + end.time;
+}
+async function deleteTrip(trip) {
+  if (!confirm('“' + trip.title + '” 여행을 삭제할까요?')) return;
+  const epoch = typeof accountEpoch === 'undefined' ? 0 : accountEpoch;
+  const member = typeof memberMode !== 'undefined' && memberMode();
+  const remaining = trips.filter(entry => entry !== trip);
+  try {
+    if (member) {
+      if (!await hideMemberTrip(trip) || epoch !== accountEpoch) return;
+      trips = trips.filter(entry => entry !== trip);
+    } else {
+      if (!usable) throw Error();
+      localStorage.setItem(key, JSON.stringify(remaining));
+      trips = remaining;
+    }
+  } catch {
+    if (!member || epoch === accountEpoch) byId('status').textContent = '여행을 삭제하지 못했습니다. 저장 상태를 확인한 뒤 다시 시도하세요.';
+    return;
+  }
+  if (selected === trip) {
+    selected = trips[0];
+    if (!selected) selectArea('');
+  }
+  draw();
+  byId('status').textContent = '여행을 삭제했습니다.';
+}
+function tripListEntry(trip) {
+  const entry = document.createElement('div');
+  entry.className = 'trip-list-entry';
+  const open = document.createElement('button');
+  open.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
+  open.onclick = () => { selected = trip; draw(); navigatePage('planner'); };
+  const remove = document.createElement('button');
+  remove.textContent = '삭제';
+  remove.setAttribute('aria-label', trip.title + ' 삭제');
+  remove.onclick = () => deleteTrip(trip);
+  entry.append(open, remove);
+  return entry;
+}
+function draw(editingItem) {
   const list = byId('list');
   list.replaceChildren();
-  const archive=byId('past-list');archive.replaceChildren();
-  function openTrip(trip){selected=trip;draw();navigatePage('planner');}
+  const archive = byId('past-list');
+  archive.replaceChildren();
   for (const trip of trips) {
-    const button = document.createElement('button');
-    button.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
-    button.onclick = () => openTrip(trip);
-    if(trip.done){const past=button.cloneNode(true);past.onclick=button.onclick;archive.append(past);}
-    list.append(button);
+    list.append(tripListEntry(trip));
+    if (trip.done) archive.append(tripListEntry(trip));
   }
   if(!archive.children.length)archive.textContent='완료한 여행이 없습니다.';
   if (!trips.length) list.textContent = '저장된 여행이 없습니다.';
@@ -73,7 +121,7 @@ function draw() {
       };
       row.append(locate);
     }
-    for (const [field, label, type] of [['date','방문일','date'],['time','시각','time'],['name','장소','text'],['locked','고정','checkbox'],['result','방문 결과','select']]) {
+    for (const [field, label, type] of [['date','방문일','date'],['time','시작 시각','time'],['name','장소','text'],['locked','고정','checkbox'],['result','방문 결과','select']]) {
       const wrapper = document.createElement('label');
       wrapper.textContent = label;
       const input = document.createElement(type === 'select' ? 'select' : 'input');
@@ -82,10 +130,29 @@ function draw() {
       if (field === 'locked') input.checked = item.locked; else input.value = item[field];
       input.required = type === 'date' || type === 'time';
       input.disabled = item.locked && ['date','time','name'].includes(field);
-      input.onchange = () => { if (!input.reportValidity()) return; if (field === 'name' && !item.mapAdded) {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(); };
+      input.onchange = () => { if (!input.reportValidity()) return; if (field === 'name' && !item.mapAdded) {delete item.coords; if (placeCoordinates[input.value]) item.coords = placeCoordinates[input.value];} item[field] = field === 'locked' ? input.checked : input.value; save(); draw(item); };
       wrapper.append(input);
       row.append(wrapper);
     }
+    const endLabel = document.createElement('label');
+    endLabel.textContent = '종료 시각';
+    const endInput = document.createElement('input');
+    endInput.type = 'time';
+    endInput.required = true;
+    endInput.disabled = item.locked;
+    endInput.value = stopEnd(item).time;
+    endInput.onchange = () => {
+      endInput.setCustomValidity(endInput.value === item.time ? '시작 시각과 다른 종료 시각을 선택하세요.' : '');
+      if (!endInput.reportValidity()) return;
+      const minutes = time => {
+        const [hours, remainder] = time.split(':').map(Number);
+        return hours * 60 + remainder;
+      };
+      item.duration = (minutes(endInput.value) - minutes(item.time) + 1440) % 1440;
+      save(); draw(item);
+    };
+    endLabel.append(endInput);
+    row.insertBefore(endLabel, [...row.children].find(child => child.querySelector('input[type="time"]'))?.nextSibling || null);
     const remove = document.createElement('button');
     remove.textContent = '장소 삭제';
     remove.disabled = item.locked;
@@ -153,12 +220,13 @@ function draw() {
     const summary=document.createElement('tr');
     summary.className='schedule-stop';
     const expand=document.createElement('button');expand.textContent='수정';
-    const editRow=document.createElement('tr');editRow.hidden=true;
+    const editRow=document.createElement('tr');editRow.hidden=editingItem!==item;
     editRow.insertCell().colSpan=7;editRow.cells[0].append(row);
-    expand.setAttribute('aria-expanded','false');
+    expand.setAttribute('aria-expanded',String(!editRow.hidden));
+    expand.textContent=editRow.hidden?'수정':'닫기';
     expand.onclick=()=>{editRow.hidden=!editRow.hidden;expand.setAttribute('aria-expanded',String(!editRow.hidden));expand.textContent=editRow.hidden?'수정':'닫기';};
     summary.insertCell().append(expand);
-    for(const value of [numbers.get(item),item.date,item.time])summary.insertCell().textContent=value;
+    for(const value of [numbers.get(item),item.date,timeRange(item)])summary.insertCell().textContent=value;
     const place=document.createElement('button');place.className='place-link';place.textContent=item.name || '장소 입력';
     place.onclick=focus.onclick;summary.insertCell().append(place);
     summary.insertCell().textContent=({driving:'자동차',walking:'도보',transit:'대중교통'})[item.transport || selected.transport] || '미지정';
@@ -234,7 +302,7 @@ byId('nation').onclick=()=>selectArea('');
 function appendMapStop(coords){
   const last=[...selected.items].sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time)).at(-1);
   const when=new Date((last?.date || selected.date)+'T'+(last?.time || '09:00')+':00Z');
-  when.setUTCMinutes(when.getUTCMinutes()+30);
+  when.setUTCMinutes(when.getUTCMinutes() + (last ? stopDuration(last) : 0));
   const stamp=when.toISOString();
   selected.items.push({...stop(stamp.slice(0,10),'추가 장소 '+(selected.items.length+1),stamp.slice(11,16)),coords,mapAdded:true});
   if(selected.end && stamp.slice(0,10)>selected.end)selected.end=stamp.slice(0,10);
@@ -252,7 +320,7 @@ startMaps();
 byId('offline').onclick = () => {
   const lines = [selected.title,byId('trip-summary').textContent,'',...[...selected.items]
     .sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time))
-    .map(item=>[item.date,item.time,item.name,item.locked?'고정':'',item.result].filter(Boolean).join(' · '))];
+    .map(item=>[item.date,timeRange(item),item.name,item.locked?'고정':'',item.result].filter(Boolean).join(' · '))];
   const url = URL.createObjectURL(new Blob(['\ufeff'+lines.join('\n')],{type:'text/plain;charset=utf-8'}));
   const link = document.createElement('a'); link.href=url; link.download=selected.title+'-일정표.txt'; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),3000);

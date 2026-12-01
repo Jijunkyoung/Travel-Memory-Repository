@@ -1,6 +1,37 @@
 const menuLinks = [...document.querySelectorAll('#feature-menu a')];
 const pages = [...document.querySelectorAll('.journal-page')];
 let currentPage;
+let pageTurn;
+function turnPage(page, backwards) {
+  pageTurn?.remove();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const bounds = page.getBoundingClientRect();
+  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+
+  const layer = document.createElement('div');
+  layer.className = 'page-turn-overlay';
+  layer.setAttribute('aria-hidden','true');
+  Object.assign(layer.style, {
+    top: Math.max(0,bounds.top) + 'px',
+    left: bounds.left + 'px',
+    width: bounds.width + 'px',
+    height: Math.min(window.innerHeight,bounds.bottom) - Math.max(0,bounds.top) + 'px'
+  });
+  layer.classList.toggle('backwards',backwards);
+  const paper = document.createElement('div');
+  paper.className = 'page-turn-paper';
+  layer.append(paper);
+  document.body.append(layer);
+  pageTurn = layer;
+  const direction = backwards ? -1 : 1;
+  const motion = paper.animate([
+    {transform:'translateX(' + 108 * direction + '%) scaleX(.16)',opacity:0},
+    {transform:'translateX(' + 64 * direction + '%) scaleX(.86)',opacity:.96,offset:.22},
+    {transform:'translateX(' + -13 * direction + '%) scaleX(1)',opacity:.93,offset:.60},
+    {transform:'translateX(' + -163 * direction + '%) scaleX(.20)',opacity:0}
+  ],{duration:1120,easing:'cubic-bezier(.38,.05,.28,1)'});
+  motion.onfinish = () => layer.remove();
+}
 function showPage(id) {
   const page=pages.find(panel=>panel.id===id) || byId('planner');
   byId('menu-toggle').setAttribute('aria-expanded','false');
@@ -14,21 +45,16 @@ function showPage(id) {
       byId('page-heading').textContent=link.textContent;
     }else link.removeAttribute('aria-current');
   }
-  if(previous && !matchMedia('(prefers-reduced-motion: reduce)').matches){
-    const backwards=pages.indexOf(page)<pages.indexOf(previous);
-    page.getAnimations().forEach(animation=>animation.cancel());
-    page.animate([
-      {transform:'perspective(1200px) rotateY('+(backwards?24:-24)+'deg)',filter:'brightness(.89)',transformOrigin:backwards?'right center':'left center'},
-      {transform:'perspective(1200px) rotateY(0)',filter:'brightness(1)',transformOrigin:backwards?'right center':'left center'}
-    ],{duration:420,easing:'cubic-bezier(.19,.72,.2,1)'});
-  }
   if(page.id==='planner' && map){
     if(openMap) map.invalidateSize({pan:false});
     else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
     if(focusedStop<0)renderPins();
   }
   window.scrollTo(0,0);
-  if(previous)byId('page-heading').focus({preventScroll:true});
+  if(previous){
+    turnPage(page,pages.indexOf(page)<pages.indexOf(previous));
+    byId('page-heading').focus({preventScroll:true});
+  }
 }
 function navigatePage(id){
   if(location.hash!=='#'+id)history.pushState(null,'','#'+id);
