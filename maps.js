@@ -12,6 +12,7 @@ let detailRegion = '';
 let tripView = false;
 let pickLocation = null;
 let focusedStop = -1;
+let placeSearchRequest;
 const ui = id => document.getElementById(id);
 
 function positionFor(item) {
@@ -27,6 +28,7 @@ function mapsLink(target, origin, transport) {
   return url.href;
 }
 function setDetail(region, items, isTrip, numbers = new Map()) {
+  closePlaceSearch();
   stopNumbers = numbers;
   detailRegion = region;
   detailStops = items;
@@ -169,4 +171,55 @@ function startMaps() {
     catch { ui('map-message').textContent = '브라우저 저장 설정을 확인하세요.'; return; }
     location.reload();
   };
+}
+
+function closePlaceSearch() {
+  placeSearchRequest?.abort();
+  placeSearchRequest = null;
+  if (pickLocation === 'append') pickLocation = null;
+  ui('add-place-panel').hidden = true;
+  ui('add-place-results').replaceChildren();
+  ui('add-place-status').textContent = '';
+}
+async function searchPlaces(query, trip, signal) {
+  const normalized = value => value.normalize('NFC').toLowerCase().replace(/\s/g,'');
+  const match = normalized(query);
+  const local = Object.entries(placeCoordinates)
+    .filter(([name]) => normalized(name).includes(match))
+    .map(([name,coords]) => ({name,coords,address:'여행수첩 등록 장소'}));
+  const params = new URLSearchParams({q:query,limit:'8'});
+  if (trip.currency === 'KRW') params.set('countrycode','KR');
+  const center = trip.items.find(item=>positionFor(item));
+  if (center) {
+    const [lat,lon] = positionFor(center);
+    params.set('lat',String(lat));
+    params.set('lon',String(lon));
+  }
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal.addEventListener('abort',cancel,{once:true});
+  const timeout = setTimeout(cancel,7000);
+  try {
+    const response = await fetch('https://photon.komoot.io/api/?'+params,{signal:controller.signal});
+    if (!response.ok) throw Error();
+    const {features} = await response.json();
+    const places = [...local];
+    for (const feature of features) {
+      if (feature.geometry?.type !== 'Point') continue;
+      const [lon,lat] = feature.geometry.coordinates;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const {name, street, housenumber, district, city, county, state} = feature.properties;
+      const streetAddress = [street,housenumber].filter(Boolean).join(' ');
+      const address = [...new Set([state,county,city,district,streetAddress].filter(Boolean))].join(' ');
+      const label = name || streetAddress || city || county || state;
+      if (!label || places.some(place => place.name === label && Math.abs(place.coords[0]-lat)<.001 && Math.abs(place.coords[1]-lon)<.001)) continue;
+      places.push({name:label,address,coords:[lat,lon]});
+    }
+    return {places:places.slice(0,8),limited:false};
+  } catch {
+    return {places:local.slice(0,8),limited:true};
+  } finally {
+    signal.removeEventListener('abort',cancel);
+    clearTimeout(timeout);
+  }
 }

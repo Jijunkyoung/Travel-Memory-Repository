@@ -62,6 +62,8 @@ function tripListEntry(trip) {
   open.textContent = (trip.done ? '지난 여행 · ' : '계획 · ') + trip.title;
   open.onclick = () => { selected = trip; draw(); navigatePage('planner'); };
   const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'trip-delete-link';
   remove.textContent = '삭제';
   remove.setAttribute('aria-label', trip.title + ' 삭제');
   remove.onclick = () => deleteTrip(trip);
@@ -257,7 +259,7 @@ byId('create').onsubmit = event => {
   if (!selected.items.length) selected.items.push(stop(date));
   trips.unshift(selected); save(); draw(); byId('trip-options').open=false; navigatePage('planner');
 };
-byId('add').onclick = () => { selected.items.push(stop(selected.items.at(-1)?.date || selected.date)); save(); draw(); };
+byId('add').onclick = () => { openPlaceSearch(); byId('add-place-panel').scrollIntoView({block:'center'}); };
 byId('finish').onclick = () => { selected.done = !selected.done; save(); draw(); };
 draw();
 
@@ -299,20 +301,69 @@ byId('recommend').onclick=()=>{
 province.onchange=()=>selectArea(province.value);
 cityChoice.onchange=()=>chooseCity(cityChoice.value);
 byId('nation').onclick=()=>selectArea('');
-function appendMapStop(coords){
+function appendMapStop(coords, name = '추가 장소 '+(selected.items.length+1)){
   const last=[...selected.items].sort((a,b)=>(a.date+' '+a.time).localeCompare(b.date+' '+b.time)).at(-1);
   const when=new Date((last?.date || selected.date)+'T'+(last?.time || '09:00')+':00Z');
   when.setUTCMinutes(when.getUTCMinutes() + (last ? stopDuration(last) : 0));
   const stamp=when.toISOString();
-  selected.items.push({...stop(stamp.slice(0,10),'추가 장소 '+(selected.items.length+1),stamp.slice(11,16)),coords,mapAdded:true});
+  selected.items.push({...stop(stamp.slice(0,10),name,stamp.slice(11,16)),coords,mapAdded:true});
   if(selected.end && stamp.slice(0,10)>selected.end)selected.end=stamp.slice(0,10);
   byId('day').value='';
   save();draw();
 }
-byId('map-add').onclick=()=>{
-  if(!map){byId('map-message').textContent='지도가 준비된 후 다시 눌러주세요.';return;}
-  pickLocation=pickLocation==='append'?null:'append';
-  byId('map-message').textContent=pickLocation?'추가할 위치를 지도에서 클릭하세요. 다시 누르면 취소합니다.':'일정 추가를 취소했습니다.';
+function openPlaceSearch() {
+  closePlaceSearch();
+  byId('add-place-panel').hidden = false;
+  byId('add-place-query').focus();
+}
+byId('map-add').onclick = openPlaceSearch;
+byId('add-place-close').onclick = closePlaceSearch;
+byId('add-place-pin').onclick = () => {
+  if (!map) {
+    byId('add-place-status').textContent = '지도가 준비된 후 다시 눌러주세요.';
+    return;
+  }
+  closePlaceSearch();
+  pickLocation = 'append';
+  byId('map-message').textContent = '추가할 위치를 지도에서 클릭하세요.';
+};
+byId('add-place-search').onsubmit = async event => {
+  event.preventDefault();
+  const trip = selected;
+  const query = byId('add-place-query').value.trim();
+  const status = byId('add-place-status');
+  const list = byId('add-place-results');
+  placeSearchRequest?.abort();
+  list.replaceChildren();
+  if (!query) return;
+  const controller = new AbortController();
+  placeSearchRequest = controller;
+  status.textContent = '장소 검색 중…';
+  try {
+    const {places, limited} = await searchPlaces(query, trip, controller.signal);
+    if (controller.signal.aborted || selected !== trip) return;
+    for (const {name, address, coords} of places) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = name + ' 추가';
+      button.onclick = () => {
+        if (selected === trip && tripView) appendMapStop(coords,name);
+      };
+      row.append(button);
+      if (address) {
+        const detail = document.createElement('span');
+        detail.textContent = address;
+        row.append(detail);
+      }
+      list.append(row);
+    }
+    status.textContent = limited
+      ? (places.length ? '등록된 장소를 표시합니다. 외부 장소 검색에 연결하지 못했습니다.' : '장소 검색에 연결하지 못했습니다. 잠시 후 다시 검색하거나 지도에 직접 찍으세요.')
+      : (places.length ? '추가할 장소를 선택하세요.' : '검색 결과가 없습니다. 시·군 이름이나 주소를 함께 입력해 보세요.');
+  } finally {
+    if (placeSearchRequest === controller) placeSearchRequest = null;
+  }
 };
 selectArea('');
 if (selected) draw();

@@ -6,16 +6,18 @@ function turnPage(page, backwards) {
   pageTurn?.remove();
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const bounds = page.getBoundingClientRect();
-  if (bounds.bottom <= 0 || bounds.top >= window.innerHeight) return;
+  const header = document.querySelector('.topbar').getBoundingClientRect();
+  const top = Math.max(0,header.bottom + 6);
+  if (top >= window.innerHeight) return;
 
   const layer = document.createElement('div');
   layer.className = 'page-turn-overlay';
   layer.setAttribute('aria-hidden','true');
   Object.assign(layer.style, {
-    top: Math.max(0,bounds.top) + 'px',
+    top: top + 'px',
     left: bounds.left + 'px',
     width: bounds.width + 'px',
-    height: Math.min(window.innerHeight,bounds.bottom) - Math.max(0,bounds.top) + 'px'
+    height: window.innerHeight - top + 'px'
   });
   layer.classList.toggle('backwards',backwards);
   const paper = document.createElement('div');
@@ -23,14 +25,10 @@ function turnPage(page, backwards) {
   layer.append(paper);
   document.body.append(layer);
   pageTurn = layer;
-  const direction = backwards ? -1 : 1;
-  const motion = paper.animate([
-    {transform:'translateX(' + 108 * direction + '%) scaleX(.16)',opacity:0},
-    {transform:'translateX(' + 64 * direction + '%) scaleX(.86)',opacity:.96,offset:.22},
-    {transform:'translateX(' + -13 * direction + '%) scaleX(1)',opacity:.93,offset:.60},
-    {transform:'translateX(' + -163 * direction + '%) scaleX(.20)',opacity:0}
-  ],{duration:1120,easing:'cubic-bezier(.38,.05,.28,1)'});
-  motion.onfinish = () => layer.remove();
+  paper.addEventListener('animationend',() => {
+    layer.remove();
+    if (pageTurn === layer) pageTurn = null;
+  },{once:true});
 }
 function showPage(id) {
   const page=pages.find(panel=>panel.id===id) || byId('planner');
@@ -45,15 +43,15 @@ function showPage(id) {
       byId('page-heading').textContent=link.textContent;
     }else link.removeAttribute('aria-current');
   }
-  if(page.id==='planner' && map){
-    if(openMap) map.invalidateSize({pan:false});
-    else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
-    if(focusedStop<0)renderPins();
-  }
   window.scrollTo(0,0);
   if(previous){
     turnPage(page,pages.indexOf(page)<pages.indexOf(previous));
     byId('page-heading').focus({preventScroll:true});
+  }
+  if(page.id==='planner' && map){
+    if(openMap) map.invalidateSize({pan:false});
+    else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
+    if(focusedStop<0)renderPins();
   }
 }
 function navigatePage(id){
