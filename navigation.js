@@ -74,10 +74,10 @@ function showPage(id) {
   root.dataset.pageTurn = backwards ? 'backward' : 'forward';
   const spread = document.querySelector('.journal-spread');
   const bounds = spread.getBoundingClientRect();
-  const roll = document.createElement('div');
-  roll.className = 'page-turn-roll';
-  roll.setAttribute('aria-hidden','true');
-  Object.assign(roll.style, {
+  const back = document.createElement('div');
+  back.className = 'page-turn-back';
+  back.setAttribute('aria-hidden','true');
+  Object.assign(back.style, {
     left: bounds.left + 'px',
     top: bounds.top + 'px',
     width: bounds.width + 'px',
@@ -86,12 +86,12 @@ function showPage(id) {
   const turn = document.startViewTransition(() => {
     if (request !== navigationRequest) return;
     renderPage(page);
-    document.body.append(roll);
+    document.body.append(back);
   });
   activeTurn = turn;
   turn.ready.catch(() => {});
   const cleanup = () => {
-    roll.remove();
+    back.remove();
     if (activeTurn === turn) {
       delete root.dataset.pageTurn;
       activeTurn = null;
