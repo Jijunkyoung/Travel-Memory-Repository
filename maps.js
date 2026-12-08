@@ -1,6 +1,7 @@
 // Set the domain-restricted public Maps Client ID here for all visitors.
 const siteMapClientId = '2c29xgnerl';
 let map;
+let checkMapTiles = () => {};
 let markers = [];
 let routeLines = [];
 // Regional label positions for the national overview.
@@ -36,7 +37,7 @@ function setDetail(region, items, isTrip, numbers = new Map()) {
   focusedStop = -1;
   pickLocation = null;
   ui('map-heading').textContent = isTrip ? '여행 일정 지도' : (region || '전국') + ' 여행지도';
-  ui('map-region').textContent = region || '국내 여행';
+  ui('map-region').textContent = '외부 지도에서 열기';
   ui('map-region').href = 'https://map.naver.com/p/search/' + encodeURIComponent(region || '대한민국');
   renderPins();
 }
@@ -140,22 +141,53 @@ function openBasicMap() {
   renderPins();
 }
 function connectMap(clientId) {
-  ui('map-message').textContent = '네이버지도 연결 중…';
+  const canvas = ui('canvas');
+  const notice = ui('map-connection');
+  let confirmed = false;
+  let fallback = false;
+  let tileTimer;
   const failed = () => {
-    if (!openMap) { ui('canvas').replaceChildren(); openBasicMap(); }
-    ui('map-message').textContent = '지도 연결 실패 · Client ID와 등록한 웹 도메인을 확인하세요.';
+    if (fallback) return;
+    fallback = true;
+    clearTimeout(scriptTimer);
+    clearTimeout(tileTimer);
+    if (map) naver.maps.Event.clearInstanceListeners(map);
+    canvas.replaceChildren();
+    openBasicMap();
+    notice.hidden = false;
+    const settings = document.createElement('a');
+    settings.href = '#setup';
+    settings.textContent = '지도 연결 확인';
+    notice.replaceChildren('기본 지도를 표시 중입니다. ', settings);
+    ui('map-setup').hidden = false;
+    ui('map-setup').open = true;
+  };
+  const scriptTimer = setTimeout(failed,10000);
+  checkMapTiles = () => {
+    if (!confirmed && !fallback && !tileTimer && canvas.clientWidth) {
+      tileTimer = setTimeout(failed,12000);
+    }
   };
   window.navermap_authFailure = failed;
   const script = document.createElement('script');
   script.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId='+encodeURIComponent(clientId);
   script.onerror = failed;
   script.onload = () => {
-    if(openMap)return;
+    if (fallback) return;
+    clearTimeout(scriptTimer);
     if (!window.naver?.maps?.Map) return failed();
-    ui('canvas').hidden = false;
-    map = new naver.maps.Map('canvas',{center:new naver.maps.LatLng(36.3,127.8),zoom:7});
+    canvas.hidden = false;
+    map = new naver.maps.Map(canvas,{center:new naver.maps.LatLng(36.3,127.8),zoom:7});
+    naver.maps.Event.once(map,'tilesloaded',() => {
+      if (fallback) return;
+      confirmed = true;
+      clearTimeout(tileTimer);
+      notice.hidden = true;
+      ui('map-setup').hidden = true;
+    });
     naver.maps.Event.addListener(map,'click',e => assignPosition([e.coord.lat(),e.coord.lng()]));
     renderPins();
+    checkMapTiles();
   };
   document.head.append(script);
 }
@@ -166,9 +198,9 @@ function startMaps() {
   ui('map-config').onsubmit = event => {
     event.preventDefault();
     const id = ui('client-id').value.trim();
-    if (!id || id.includes('@')) { ui('map-message').textContent = '네이버클라우드 Maps 앱 인증 정보에 표시된 Client ID를 입력하세요.'; return; }
+    if (!id || id.includes('@')) { ui('map-config-status').textContent = '네이버클라우드 Maps 앱 인증 정보에 표시된 Client ID를 입력하세요.'; return; }
     try { localStorage.setItem('naver-map-client-id',id); }
-    catch { ui('map-message').textContent = '브라우저 저장 설정을 확인하세요.'; return; }
+    catch { ui('map-config-status').textContent = '브라우저 저장 설정을 확인하세요.'; return; }
     location.reload();
   };
 }

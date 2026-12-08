@@ -46,6 +46,7 @@ function renderPage(page) {
     if (openMap) map.invalidateSize({pan:false});
     else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
     if (focusedStop < 0) renderPins();
+    checkMapTiles();
   }
 }
 function showPage(id) {
