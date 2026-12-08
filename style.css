@@ -180,3 +180,6 @@ button.trip-delete-link {
   .page-turn-overlay { display: none; }
   ::view-transition-old(journal-spread), ::view-transition-new(journal-back) { animation: none; }
 }
+
+#create label[hidden] { display: none; }
+#manual-stop-form { margin-block: .75rem; }
