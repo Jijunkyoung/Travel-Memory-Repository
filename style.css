@@ -146,20 +146,22 @@ button.trip-delete-link {
   animation-name: journal-fold-right;
 }
 @keyframes journal-fold-left {
-  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(0 0,100% 0,100% 25%,100% 50%,100% 75%,100% 100%,0 100%); }
-  55%  { transform: perspective(960px) rotateY(-38deg) skewY(2deg); clip-path: polygon(0 0,93% 0,86% 25%,84% 50%,86% 75%,93% 100%,0 100%); filter: brightness(.88) drop-shadow(16px 0 14px #5336216a); }
-  100% { transform: perspective(960px) rotateY(-88deg); clip-path: polygon(0 0,79% 0,70% 25%,68% 50%,70% 75%,79% 100%,0 100%); opacity: 0; }
+  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(0 0,33% 0,67% 0,100% 0,100% 50%,100% 100%,67% 100%,33% 100%,0 100%); }
+  55%  { transform: perspective(960px) rotateY(-38deg) skewY(2deg); clip-path: polygon(0 0,31% 10%,62% 15%,93% 6%,84% 52%,93% 96%,62% 85%,31% 90%,0 100%); filter: brightness(.88) drop-shadow(16px 0 14px #5336216a); }
+  100% { transform: perspective(960px) rotateY(-88deg); clip-path: polygon(0 0,26% 7%,52% 12%,79% 8%,68% 52%,79% 95%,52% 88%,26% 93%,0 100%); opacity: 0; }
 }
 @keyframes journal-fold-right {
-  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(100% 0,0 0,0 25%,0 50%,0 75%,0 100%,100% 100%); }
-  55%  { transform: perspective(960px) rotateY(38deg) skewY(-2deg); clip-path: polygon(100% 0,7% 0,14% 25%,16% 50%,14% 75%,7% 100%,100% 100%); filter: brightness(.88) drop-shadow(-16px 0 14px #5336216a); }
-  100% { transform: perspective(960px) rotateY(88deg); clip-path: polygon(100% 0,21% 0,30% 25%,32% 50%,30% 75%,21% 100%,100% 100%); opacity: 0; }
+  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(100% 0,67% 0,33% 0,0 0,0 50%,0 100%,33% 100%,67% 100%,100% 100%); }
+  55%  { transform: perspective(960px) rotateY(38deg) skewY(-2deg); clip-path: polygon(100% 0,69% 10%,38% 15%,7% 6%,16% 52%,7% 96%,38% 85%,69% 90%,100% 100%); filter: brightness(.88) drop-shadow(-16px 0 14px #5336216a); }
+  100% { transform: perspective(960px) rotateY(88deg); clip-path: polygon(100% 0,74% 7%,48% 12%,21% 8%,32% 52%,21% 95%,48% 88%,74% 93%,100% 100%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(journal-spread) { animation: none; }
 }
 
 @supports (clip-path: shape(from 0 0, curve to 100% 100% with 0 50% / 100% 50%, close)) {
+  .page-turn-overlay.backwards .page-turn-paper { clip-path: shape(from 100% 0, curve to 0 5% with 75% 8% / 30% 28%, curve to 0 96% with 9% 32% / 6% 68%, curve to 100% 100% with 31% 72% / 74% 94%, close); }
+  .page-turn-paper { clip-path: shape(from 0 0, curve to 100% 5% with 25% 8% / 70% 28%, curve to 100% 96% with 91% 32% / 94% 68%, curve to 0 100% with 69% 72% / 26% 94%, close); }
   ::view-transition-old(journal-spread) {
     animation-name: journal-curl-left;
     animation-duration: 1.4s;
@@ -170,32 +172,32 @@ button.trip-delete-link {
   @keyframes journal-curl-left {
     from {
       transform: perspective(1100px) rotateY(0);
-      clip-path: shape(from 0 0, line to 100% 0, curve to 100% 100% with 100% 33% / 100% 66%, line to 0 100%, close);
+      clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, curve to 100% 100% with 100% 33% / 100% 66%, curve to 0 100% with 67% 100% / 33% 100%, close);
     }
     48% {
       transform: perspective(1100px) rotateY(-23deg) skewY(2deg);
-      clip-path: shape(from 0 0, line to 86% 0, curve to 97% 100% with 31% 26% / 48% 77%, line to 0 100%, close);
+      clip-path: shape(from 0 0, curve to 93% 6% with 25% 7% / 63% 28%, curve to 96% 96% with 75% 32% / 77% 70%, curve to 0 100% with 66% 70% / 25% 93%, close);
       filter: brightness(.82) sepia(.14);
     }
     to {
       transform: perspective(1100px) rotateY(-86deg);
-      clip-path: shape(from 0 0, line to 47% 0, curve to 66% 100% with 10% 30% / 18% 73%, line to 0 100%, close);
+      clip-path: shape(from 0 0, curve to 52% 4% with 19% 3% / 36% 7%, curve to 56% 98% with 47% 35% / 49% 68%, curve to 0 100% with 39% 93% / 18% 97%, close);
       opacity: 0;
     }
   }
   @keyframes journal-curl-right {
     from {
       transform: perspective(1100px) rotateY(0);
-      clip-path: shape(from 100% 0, line to 0 0, curve to 0 100% with 0 33% / 0 66%, line to 100% 100%, close);
+      clip-path: shape(from 100% 0, curve to 0 0 with 67% 0 / 33% 0, curve to 0 100% with 0 33% / 0 66%, curve to 100% 100% with 33% 100% / 67% 100%, close);
     }
     48% {
       transform: perspective(1100px) rotateY(23deg) skewY(-2deg);
-      clip-path: shape(from 100% 0, line to 14% 0, curve to 3% 100% with 69% 26% / 52% 77%, line to 100% 100%, close);
+      clip-path: shape(from 100% 0, curve to 7% 6% with 75% 7% / 37% 28%, curve to 4% 96% with 25% 32% / 23% 70%, curve to 100% 100% with 34% 70% / 75% 93%, close);
       filter: brightness(.82) sepia(.14);
     }
     to {
       transform: perspective(1100px) rotateY(86deg);
-      clip-path: shape(from 100% 0, line to 53% 0, curve to 34% 100% with 90% 30% / 82% 73%, line to 100% 100%, close);
+      clip-path: shape(from 100% 0, curve to 48% 4% with 81% 3% / 64% 7%, curve to 44% 98% with 53% 35% / 51% 68%, curve to 100% 100% with 61% 93% / 82% 97%, close);
       opacity: 0;
     }
   }
