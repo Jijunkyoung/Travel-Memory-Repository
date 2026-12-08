@@ -4,6 +4,13 @@ let currentPage;
 let fallbackSheet;
 let activeTurn;
 let navigationRequest = 0;
+function bendPage(height) {
+  const bend = byId('page-warp-motion');
+  if (typeof bend?.beginElement !== 'function') return;
+  const scale = Math.min(192, Math.round(height * .22));
+  bend.setAttribute('values', [0,scale,scale,0].join(';'));
+  bend.beginElement();
+}
 function turnPage(page, backwards) {
   fallbackSheet?.remove();
   const bounds = page.getBoundingClientRect();
@@ -26,6 +33,7 @@ function turnPage(page, backwards) {
   layer.append(paper);
   document.body.append(layer);
   fallbackSheet = layer;
+  bendPage(window.innerHeight - top);
   paper.addEventListener('animationend',() => {
     layer.remove();
     if (fallbackSheet === layer) fallbackSheet = null;
@@ -89,7 +97,9 @@ function showPage(id) {
     document.body.append(back);
   });
   activeTurn = turn;
-  turn.ready.catch(() => {});
+  turn.ready.then(() => {
+    if (request === navigationRequest) bendPage(bounds.height);
+  }).catch(() => {});
   const cleanup = () => {
     back.remove();
     if (activeTurn === turn) {
