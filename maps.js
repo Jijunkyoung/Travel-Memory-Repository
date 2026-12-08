@@ -151,7 +151,7 @@ function connectMap(clientId) {
     fallback = true;
     clearTimeout(scriptTimer);
     clearTimeout(tileTimer);
-    if (map) naver.maps.Event.clearInstanceListeners(map);
+    if (map) window.naver?.maps?.Event?.clearInstanceListeners(map);
     canvas.replaceChildren();
     openBasicMap();
     notice.hidden = false;

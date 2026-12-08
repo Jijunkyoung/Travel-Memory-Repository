@@ -85,20 +85,7 @@ button.trip-delete-link {
 #add-place-results { padding: 0; list-style: none; }
 #add-place-results li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .55rem 0; border-top: 1px solid var(--rule); }
 #add-place-results li span { font-size: .88rem; }
-/* Scale horizontally around the binding so matching corner heights stay aligned. */
-:root {
-  --page-flat: polygon(0 0,25% 0,50% 0,75% 0,100% 0,100% 100%,75% 100%,50% 100%,25% 100%,0 100%);
-  --page-bent: polygon(0 20%,25% 9%,50% 5%,75% 9%,100% 20%,100% 97%,75% 82%,50% 77%,25% 82%,0 97%);
-  --page-release: polygon(0 6%,25% 2%,50% 1%,75% 2%,100% 6%,100% 99%,75% 95%,50% 93%,25% 95%,0 99%);
-}
-@supports (clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, close)) {
-  :root {
-    /* Only the top and bottom are Bézier curves. Both sides are straight. */
-    --page-flat: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, line to 100% 100%, curve to 0 100% with 67% 100% / 33% 100%, close);
-    --page-bent: shape(from 0 20%, curve to 100% 20% with 33% 0 / 67% 0, line to 100% 97%, curve to 0 97% with 67% 70% / 33% 70%, close);
-    --page-release: shape(from 0 6%, curve to 100% 6% with 33% 0 / 67% 0, line to 100% 99%, curve to 0 99% with 67% 91% / 33% 91%, close);
-  }
-}
+/* The printed page stays at its original scale as the rolling edge reveals the next page. */
 .page-turn-overlay {
   position: fixed;
   z-index: 850;
@@ -108,12 +95,17 @@ button.trip-delete-link {
 .page-turn-paper {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #f7ead6 0%, #fff9eb 63%, #d9b48c 92%, #fff4dd 100%);
+  background: #fff7e9;
+  animation: reveal-from-right var(--page-turn-duration) var(--page-turn-easing) both;
 }
 .page-turn-overlay.backwards .page-turn-paper {
-  background: linear-gradient(270deg, #f7ead6 0%, #fff9eb 63%, #d9b48c 92%, #fff4dd 100%);
+  animation-name: reveal-from-left;
 }
 
+:root {
+  --page-turn-duration: 1.4s;
+  --page-turn-easing: cubic-bezier(.36,.06,.38,1);
+}
 :root[data-page-turn] { view-transition-name: none; }
 .journal-spread {
   display: flow-root;
@@ -121,28 +113,64 @@ button.trip-delete-link {
   background: var(--paper);
 }
 :root[data-page-turn] .journal-spread { view-transition-name: journal-spread; }
+
+.page-turn-roll {
+  position: fixed;
+  pointer-events: none;
+  view-transition-name: journal-roll;
+}
+.page-turn-roll::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 15%;
+  background: linear-gradient(90deg, transparent, #60432642 29%, #a88862 47%, #e0c59f 62%, #fff8e9 82%, #fffaf2);
+  clip-path: polygon(0 13%,25% 6%,50% 3%,75% 6%,100% 13%,100% 97%,75% 89%,50% 85%,25% 89%,0 97%);
+}
+@supports (clip-path: shape(from 0 0, line to 100% 100%, close)) {
+  .page-turn-roll::before {
+    clip-path: shape(from 0 13%, curve to 100% 13% with 33% 0 / 67% 0, line to 100% 97%, curve to 0 97% with 67% 78% / 33% 78%, close);
+  }
+}
+:root[data-page-turn="backward"] .page-turn-roll::before {
+  inset: 0 0 0 auto;
+  background: linear-gradient(270deg, transparent, #60432642 29%, #a88862 47%, #e0c59f 62%, #fff8e9 82%, #fffaf2);
+}
 ::view-transition { pointer-events: none; }
-::view-transition-group(journal-spread) { animation: none; }
+::view-transition-group(journal-spread),
+::view-transition-group(journal-roll),
 ::view-transition-new(journal-spread) { animation: none; }
-::view-transition-old(journal-spread) { z-index: 1; }
-.page-turn-paper {
-  transform-origin: left center;
-  animation: journal-page-bend 1.4s cubic-bezier(.42,.04,.4,1) both;
-}
 ::view-transition-old(journal-spread) {
-  transform-origin: left center;
-  animation: journal-page-bend 1.4s cubic-bezier(.42,.04,.4,1) both;
+  z-index: 1;
+  mix-blend-mode: normal;
+  animation: reveal-from-right var(--page-turn-duration) var(--page-turn-easing) both;
 }
-.page-turn-overlay.backwards .page-turn-paper { transform-origin: right center; }
-:root[data-page-turn="backward"]::view-transition-old(journal-spread) {
-  transform-origin: right center;
+::view-transition-group(journal-roll) { z-index: 2; }
+::view-transition-new(journal-roll) {
+  mix-blend-mode: normal;
+  animation: roll-from-right var(--page-turn-duration) var(--page-turn-easing) both;
 }
-@keyframes journal-page-bend {
-  from { transform: scaleX(1); clip-path: var(--page-flat); filter: brightness(1); }
-  48% { transform: scaleX(.78); clip-path: var(--page-bent); filter: brightness(.86); }
-  to { transform: scaleX(.015); clip-path: var(--page-release); filter: brightness(.78); opacity: 0; }
+:root[data-page-turn="backward"]::view-transition-old(journal-spread) { animation-name: reveal-from-left; }
+:root[data-page-turn="backward"]::view-transition-new(journal-roll) { animation-name: roll-from-left; }
+@keyframes reveal-from-right {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
+@keyframes reveal-from-left {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 0 0 100%); }
+}
+@keyframes roll-from-right {
+  from { transform: translateX(92.5%); opacity: 0; }
+  12%, 85% { opacity: 1; }
+  to { transform: translateX(-7.5%); opacity: 0; }
+}
+@keyframes roll-from-left {
+  from { transform: translateX(-92.5%); opacity: 0; }
+  12%, 85% { opacity: 1; }
+  to { transform: translateX(7.5%); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-turn-overlay { display: none; }
-  ::view-transition-old(journal-spread) { animation: none; }
+  ::view-transition-old(journal-spread), ::view-transition-new(journal-roll) { animation: none; }
 }

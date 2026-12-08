@@ -43,9 +43,10 @@ function renderPage(page) {
   }
   if (previous) byId('page-heading').focus({preventScroll:true});
   if (page.id === 'planner' && map) {
+    const Size = window.naver?.maps?.Size;
     if (openMap) map.invalidateSize({pan:false});
-    else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
-    if (focusedStop < 0) renderPins();
+    else if (Size) map.setSize(new Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
+    if ((openMap || Size) && focusedStop < 0) renderPins();
     checkMapTiles();
   }
 }
@@ -71,12 +72,26 @@ function showPage(id) {
 
   const root = document.documentElement;
   root.dataset.pageTurn = backwards ? 'backward' : 'forward';
+  const spread = document.querySelector('.journal-spread');
+  const bounds = spread.getBoundingClientRect();
+  const roll = document.createElement('div');
+  roll.className = 'page-turn-roll';
+  roll.setAttribute('aria-hidden','true');
+  Object.assign(roll.style, {
+    left: bounds.left + 'px',
+    top: bounds.top + 'px',
+    width: bounds.width + 'px',
+    height: bounds.height + 'px'
+  });
   const turn = document.startViewTransition(() => {
-    if (request === navigationRequest) renderPage(page);
+    if (request !== navigationRequest) return;
+    renderPage(page);
+    document.body.append(roll);
   });
   activeTurn = turn;
   turn.ready.catch(() => {});
   const cleanup = () => {
+    roll.remove();
     if (activeTurn === turn) {
       delete root.dataset.pageTurn;
       activeTurn = null;
