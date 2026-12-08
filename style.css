@@ -121,7 +121,8 @@ button.trip-delete-link {
   position: absolute;
   inset: 0;
   transform-origin: var(--turn-spine);
-  animation: journal-flip-paper var(--page-turn-duration) var(--page-turn-easing) both;
+  animation: journal-flip-paper var(--page-turn-duration) var(--page-turn-easing) both,
+    journal-edge-curve var(--page-turn-duration) var(--page-turn-easing) both;
 }
 .page-turn-back {
   position: fixed;
@@ -144,13 +145,15 @@ button.trip-delete-link {
   mix-blend-mode: normal;
   transform-origin: var(--turn-spine);
   backface-visibility: hidden;
-  animation: journal-flip-front var(--page-turn-duration) var(--page-turn-easing) both;
+  animation: journal-flip-front var(--page-turn-duration) var(--page-turn-easing) both,
+    journal-edge-curve var(--page-turn-duration) var(--page-turn-easing) both;
 }
 ::view-transition-group(journal-back) { z-index: 2; }
 ::view-transition-new(journal-back) {
   mix-blend-mode: normal;
   transform-origin: var(--turn-spine);
-  animation: journal-flip-back var(--page-turn-duration) var(--page-turn-easing) both;
+  animation: journal-flip-back var(--page-turn-duration) var(--page-turn-easing) both,
+    journal-edge-curve var(--page-turn-duration) var(--page-turn-easing) both;
 }
 @keyframes journal-flip-front {
   from { transform: perspective(1600px) rotateY(0); }
@@ -171,6 +174,21 @@ button.trip-delete-link {
   50% { transform: perspective(1600px) rotateY(var(--turn-edge)); }
   88% { opacity: 1; }
   to { transform: perspective(1600px) rotateY(var(--turn-land)); opacity: 0; }
+}
+/* Both faces share one outline, including when the front turns into the back. */
+:root {
+  --flip-outline-flat: polygon(0 0,25% 0,50% 0,75% 0,100% 0,100% 100%,75% 100%,50% 100%,25% 100%,0 100%);
+  --flip-outline-curved: polygon(0 17%,25% 7%,50% 4%,75% 7%,100% 17%,100% 98%,75% 86%,50% 82%,25% 86%,0 98%);
+}
+@supports (clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, close)) {
+  :root {
+    --flip-outline-flat: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, line to 100% 100%, curve to 0 100% with 67% 100% / 33% 100%, close);
+    --flip-outline-curved: shape(from 0 17%, curve to 100% 17% with 33% 0 / 67% 0, line to 100% 98%, curve to 0 98% with 67% 77% / 33% 77%, close);
+  }
+}
+@keyframes journal-edge-curve {
+  0%, 100% { clip-path: var(--flip-outline-flat); }
+  28%, 70% { clip-path: var(--flip-outline-curved); }
 }
 @media (prefers-reduced-motion: reduce) {
   .page-turn-overlay { display: none; }
