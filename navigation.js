@@ -1,10 +1,11 @@
 const menuLinks = [...document.querySelectorAll('#feature-menu a')];
 const pages = [...document.querySelectorAll('.journal-page')];
 let currentPage;
-let pageTurn;
+let fallbackSheet;
+let activeTurn;
+let navigationRequest = 0;
 function turnPage(page, backwards) {
-  pageTurn?.remove();
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  fallbackSheet?.remove();
   const bounds = page.getBoundingClientRect();
   const header = document.querySelector('.topbar').getBoundingClientRect();
   const top = Math.max(0,header.bottom + 6);
@@ -24,35 +25,63 @@ function turnPage(page, backwards) {
   paper.className = 'page-turn-paper';
   layer.append(paper);
   document.body.append(layer);
-  pageTurn = layer;
+  fallbackSheet = layer;
   paper.addEventListener('animationend',() => {
     layer.remove();
-    if (pageTurn === layer) pageTurn = null;
+    if (fallbackSheet === layer) fallbackSheet = null;
   },{once:true});
 }
-function showPage(id) {
-  const page=pages.find(panel=>panel.id===id) || byId('planner');
-  byId('menu-toggle').setAttribute('aria-expanded','false');
-  if(page===currentPage)return;
-  const previous=currentPage;
-  currentPage=page;
-  for(const panel of pages)panel.hidden=panel!==page;
-  for(const link of menuLinks){
-    if(link.hash==='#'+page.id){
+function renderPage(page) {
+  const previous = currentPage;
+  currentPage = page;
+  for (const panel of pages) panel.hidden = panel !== page;
+  for (const link of menuLinks) {
+    if (link.hash === '#' + page.id) {
       link.setAttribute('aria-current','page');
-      byId('page-heading').textContent=link.textContent;
-    }else link.removeAttribute('aria-current');
+      byId('page-heading').textContent = link.textContent;
+    } else link.removeAttribute('aria-current');
   }
-  window.scrollTo(0,0);
-  if(previous){
-    turnPage(page,pages.indexOf(page)<pages.indexOf(previous));
-    byId('page-heading').focus({preventScroll:true});
-  }
-  if(page.id==='planner' && map){
-    if(openMap) map.invalidateSize({pan:false});
+  if (previous) byId('page-heading').focus({preventScroll:true});
+  if (page.id === 'planner' && map) {
+    if (openMap) map.invalidateSize({pan:false});
     else map.setSize(new naver.maps.Size(ui('canvas').clientWidth,ui('canvas').clientHeight));
-    if(focusedStop<0)renderPins();
+    if (focusedStop < 0) renderPins();
   }
+}
+function showPage(id) {
+  const page = pages.find(panel => panel.id === id) || byId('planner');
+  byId('menu-toggle').setAttribute('aria-expanded','false');
+  const request = ++navigationRequest;
+  activeTurn?.skipTransition();
+  fallbackSheet?.remove();
+  if (page === currentPage) return;
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+  if (!currentPage || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    renderPage(page);
+    return;
+  }
+
+  const backwards = pages.indexOf(page) < pages.indexOf(currentPage);
+  if (typeof document.startViewTransition !== 'function') {
+    renderPage(page);
+    turnPage(page,backwards);
+    return;
+  }
+
+  const root = document.documentElement;
+  root.dataset.pageTurn = backwards ? 'backward' : 'forward';
+  const turn = document.startViewTransition(() => {
+    if (request === navigationRequest) renderPage(page);
+  });
+  activeTurn = turn;
+  turn.ready.catch(() => {});
+  const cleanup = () => {
+    if (activeTurn === turn) {
+      delete root.dataset.pageTurn;
+      activeTurn = null;
+    }
+  };
+  turn.finished.then(cleanup,cleanup);
 }
 function navigatePage(id){
   if(location.hash!=='#'+id)history.pushState(null,'','#'+id);

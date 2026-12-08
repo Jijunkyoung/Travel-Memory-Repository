@@ -33,11 +33,32 @@ section,.schedule-stop td{background:#fff8ec}
 .schedule th{background:#eadbc5}
 .area-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
 .area-controls label{display:grid;gap:.25rem}
-body button:not(.leaflet-control):not(.place-link):not(.trip-delete-link),#login,#signup,#save-trip{
- background:linear-gradient(#edcfab,#d5ad83);color:#382619;border:1px solid #b58f69;border-radius:9px;
- box-shadow:inset 0 1px 0 #fff2df,0 3px 0 #ad8562,0 4px 7px #67452722}
-body button:active:not(:disabled):not(.trip-delete-link){transform:translateY(2px);box-shadow:inset 0 1px 3px #936c48}
-button:disabled{opacity:.6} .area-controls [hidden]{display:none}
+/* Keep native keyboard and form behavior with a flat text treatment. */
+:is(main,.side-menu) button {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  color: #66422e;
+  font-weight: 620;
+  padding: .55rem .4rem;
+  text-underline-offset: .24em;
+}
+:is(main,.side-menu) button:not(:disabled):hover { color: #392c24; text-decoration: underline; }
+:is(main,.side-menu) button:focus-visible { outline: 2px solid #866448; outline-offset: 2px; }
+:is(main,.side-menu) button:disabled { opacity: .55; cursor: default; }
+#login,#signup,#save-trip {
+  background: transparent;
+  border: 0;
+  border-radius: 3px;
+  color: #513624;
+  padding: .55rem .4rem;
+}
+#save-trip { text-decoration: underline; }
+#list,#past-list { display: grid; align-items: stretch; gap: 0; }
+.schedule .place-link { color: #66422e; }
+.area-controls [hidden] { display: none; }
 
 .trip-list-entry {
   display: flex;
@@ -101,4 +122,39 @@ button.trip-delete-link {
 }
 @media (prefers-reduced-motion: reduce) {
   .page-turn-overlay { display: none; }
+}
+
+/* The outgoing journal page remains visible while its curved edge lifts. */
+:root[data-page-turn] { view-transition-name: none; }
+.journal-spread {
+  display: flow-root;
+  min-height: max(12rem, calc(100svh - 11rem));
+  background: var(--paper);
+}
+:root[data-page-turn] .journal-spread { view-transition-name: journal-spread; }
+::view-transition { pointer-events: none; }
+::view-transition-group(journal-spread) { animation: none; }
+::view-transition-new(journal-spread) { animation: none; }
+::view-transition-old(journal-spread) {
+  z-index: 1;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  animation: journal-fold-left 1.25s cubic-bezier(.42,.04,.4,1) both;
+}
+:root[data-page-turn="backward"]::view-transition-old(journal-spread) {
+  transform-origin: right center;
+  animation-name: journal-fold-right;
+}
+@keyframes journal-fold-left {
+  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(0 0,100% 0,100% 25%,100% 50%,100% 75%,100% 100%,0 100%); }
+  55%  { transform: perspective(960px) rotateY(-38deg) skewY(2deg); clip-path: polygon(0 0,93% 0,86% 25%,84% 50%,86% 75%,93% 100%,0 100%); filter: brightness(.88) drop-shadow(16px 0 14px #5336216a); }
+  100% { transform: perspective(960px) rotateY(-88deg); clip-path: polygon(0 0,79% 0,70% 25%,68% 50%,70% 75%,79% 100%,0 100%); opacity: 0; }
+}
+@keyframes journal-fold-right {
+  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(100% 0,0 0,0 25%,0 50%,0 75%,0 100%,100% 100%); }
+  55%  { transform: perspective(960px) rotateY(38deg) skewY(-2deg); clip-path: polygon(100% 0,7% 0,14% 25%,16% 50%,14% 75%,7% 100%,100% 100%); filter: brightness(.88) drop-shadow(-16px 0 14px #5336216a); }
+  100% { transform: perspective(960px) rotateY(88deg); clip-path: polygon(100% 0,21% 0,30% 25%,32% 50%,30% 75%,21% 100%,100% 100%); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(journal-spread) { animation: none; }
 }
