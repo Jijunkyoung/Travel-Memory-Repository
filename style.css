@@ -157,23 +157,23 @@ button.trip-delete-link {
   animation: journal-flip-back var(--page-turn-duration) var(--page-turn-easing) both;
 }
 @keyframes journal-flip-front {
-  from { transform: rotateY(0); }
+  from { transform: rotateY(0); opacity: 1; }
   25% { transform: rotateY(var(--turn-lift)); filter: url(#journal-page-warp) brightness(.91); }
   50%, to { transform: rotateY(var(--turn-edge)); }
-  50% { opacity: 1; }
+  25%, 50% { opacity: .86; }
   50.01%, to { opacity: 0; }
 }
 @keyframes journal-flip-back {
   from, 50% { transform: rotateY(var(--turn-edge)); }
   from, 49.99% { opacity: 0; }
-  50% { opacity: 1; filter: url(#journal-page-warp) brightness(.86); }
-  88% { opacity: 1; }
+  50% { opacity: .86; filter: url(#journal-page-warp) brightness(.86); }
+  88% { opacity: .86; }
   to { transform: rotateY(var(--turn-land)); opacity: 0; }
 }
 @keyframes journal-flip-paper {
-  from { transform: rotateY(0); }
-  50% { transform: rotateY(var(--turn-edge)); }
-  88% { opacity: 1; }
+  from { transform: rotateY(0); opacity: 1; }
+  50% { transform: rotateY(var(--turn-edge)); opacity: .86; }
+  88% { opacity: .86; }
   to { transform: rotateY(var(--turn-land)); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
