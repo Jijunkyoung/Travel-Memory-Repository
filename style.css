@@ -88,14 +88,14 @@ button.trip-delete-link {
 /* Scale horizontally around the binding so matching corner heights stay aligned. */
 :root {
   --page-flat: polygon(0 0,25% 0,50% 0,75% 0,100% 0,100% 100%,75% 100%,50% 100%,25% 100%,0 100%);
-  --page-bent: polygon(0 13%,25% 5%,50% 2%,75% 5%,100% 13%,100% 97%,75% 88%,50% 84%,25% 88%,0 97%);
+  --page-bent: polygon(0 20%,25% 9%,50% 5%,75% 9%,100% 20%,100% 97%,75% 82%,50% 77%,25% 82%,0 97%);
   --page-release: polygon(0 6%,25% 2%,50% 1%,75% 2%,100% 6%,100% 99%,75% 95%,50% 93%,25% 95%,0 99%);
 }
 @supports (clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, close)) {
   :root {
     /* Only the top and bottom are Bézier curves. Both sides are straight. */
     --page-flat: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, line to 100% 100%, curve to 0 100% with 67% 100% / 33% 100%, close);
-    --page-bent: shape(from 0 13%, curve to 100% 13% with 33% 0 / 67% 0, line to 100% 97%, curve to 0 97% with 67% 79% / 33% 79%, close);
+    --page-bent: shape(from 0 20%, curve to 100% 20% with 33% 0 / 67% 0, line to 100% 97%, curve to 0 97% with 67% 70% / 33% 70%, close);
     --page-release: shape(from 0 6%, curve to 100% 6% with 33% 0 / 67% 0, line to 100% 99%, curve to 0 99% with 67% 91% / 33% 91%, close);
   }
 }
