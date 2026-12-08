@@ -27,10 +27,10 @@ section{background:#fffef6;border-color:var(--rule);border-radius:5px}
 #planner>section{margin:14px 0}#planner #canvas{height:clamp(340px,54vh,600px)}.schedule-scroll{max-width:100%;overflow-x:auto;margin:18px 0}.schedule{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}.schedule th,.schedule-stop td{white-space:nowrap;padding:9px 12px;text-align:left;border-bottom:1px solid var(--rule)}.schedule th{font-size:.82rem;background:#eeeede}.schedule-stop td{background:#fffef6}.schedule th:first-child,.schedule-stop td:first-child{position:sticky;left:0;z-index:1}.schedule button{padding:.3rem .65rem}.schedule .place-link{background:transparent;color:#185c60;border:0;text-decoration:underline}.schedule .current-stop td{background:#fbf5b4}.schedule [hidden]{display:none!important}.schedule .row{padding:14px}#editor details,#editor #local-search{margin-block:8px}.schedule-scroll:focus-visible{outline:2px solid #195c60}
 .region-tag{display:inline-block;white-space:nowrap;border:1px solid #64796f;border-radius:12px;background:#fffef4;color:#214647;padding:2px 7px;font-size:12px;font-weight:bold}#trip-options>summary{font-size:1.25rem;font-weight:700;cursor:pointer}#trip-options[open]>summary{margin-bottom:16px}
 
-:root{--paper:#f3e7d5;--ink:#392c24;--bookmark:#dfbb95;--rule:#cebaa0}
-.side-menu,#feature-menu{background:#eadbc5}
-section,.schedule-stop td{background:#fff8ec}
-.schedule th{background:#eadbc5}
+:root{--paper:#fff;--ink:#392c24;--bookmark:#dfbb95;--rule:#ddd}
+.side-menu,#feature-menu{background:var(--paper)}
+section,.schedule-stop td,.atlas aside{background:var(--paper)}
+.schedule th{background:#f6f6f6}
 .area-controls{display:flex;align-items:end;flex-wrap:wrap;gap:.65rem;margin:1rem 0}
 .area-controls label{display:grid;gap:.25rem}
 /* Keep native keyboard and form behavior with a flat text treatment. */
@@ -114,7 +114,7 @@ button.trip-delete-link {
 }
 .page-turn-paper,
 .page-turn-back {
-  background: linear-gradient(var(--paper-shade-direction), #c4a680, #f1e0c4 8%, #fffaf0 55%, #efdbc0 100%);
+  background: linear-gradient(var(--paper-shade-direction), #d5d5d5, #f4f4f4 8%, #fff 55%, #eee 100%);
   pointer-events: none;
 }
 .page-turn-paper {
