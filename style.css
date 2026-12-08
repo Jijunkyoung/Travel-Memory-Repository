@@ -85,48 +85,35 @@ button.trip-delete-link {
 #add-place-results { padding: 0; list-style: none; }
 #add-place-results li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .55rem 0; border-top: 1px solid var(--rule); }
 #add-place-results li span { font-size: .88rem; }
+/* Scale horizontally around the binding so matching corner heights stay aligned. */
+:root {
+  --page-flat: polygon(0 0,25% 0,50% 0,75% 0,100% 0,100% 100%,75% 100%,50% 100%,25% 100%,0 100%);
+  --page-bent: polygon(0 13%,25% 5%,50% 2%,75% 5%,100% 13%,100% 97%,75% 88%,50% 84%,25% 88%,0 97%);
+  --page-release: polygon(0 6%,25% 2%,50% 1%,75% 2%,100% 6%,100% 99%,75% 95%,50% 93%,25% 95%,0 99%);
+}
+@supports (clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, close)) {
+  :root {
+    /* Only the top and bottom are Bézier curves. Both sides are straight. */
+    --page-flat: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, line to 100% 100%, curve to 0 100% with 67% 100% / 33% 100%, close);
+    --page-bent: shape(from 0 13%, curve to 100% 13% with 33% 0 / 67% 0, line to 100% 97%, curve to 0 97% with 67% 79% / 33% 79%, close);
+    --page-release: shape(from 0 6%, curve to 100% 6% with 33% 0 / 67% 0, line to 100% 99%, curve to 0 99% with 67% 91% / 33% 91%, close);
+  }
+}
 .page-turn-overlay {
   position: fixed;
   z-index: 850;
   overflow: hidden;
   pointer-events: none;
-  perspective: 1000px;
 }
 .page-turn-paper {
   position: absolute;
-  inset: -4% -7% -5% -7%;
-  border-radius: 0 37% 42% 0 / 0 10% 15% 0;
-  background: linear-gradient(99deg, #f7ead6 0%, #fff9eb 66%, #f1d8b5 85%, #b1855c 94%, #fff4dd 100%);
-  box-shadow: 24px 3px 38px #57351c75, inset -11px 0 14px #91664060;
-  transform-origin: left center;
-  clip-path: polygon(0 15%,32% 6%,68% 5%,100% 14%,100% 96%,68% 85%,32% 90%,0 100%);
-  animation: journal-page-forward 1.2s cubic-bezier(.32,.04,.43,.99) both;
+  inset: 0;
+  background: linear-gradient(90deg, #f7ead6 0%, #fff9eb 63%, #d9b48c 92%, #fff4dd 100%);
 }
 .page-turn-overlay.backwards .page-turn-paper {
-  border-radius: 37% 0 0 42% / 10% 0 0 15%;
-  background: linear-gradient(261deg, #f7ead6 0%, #fff9eb 66%, #f1d8b5 85%, #b1855c 94%, #fff4dd 100%);
-  box-shadow: -24px 3px 38px #57351c75, inset 11px 0 14px #91664060;
-  transform-origin: right center;
-  clip-path: polygon(100% 15%,68% 6%,32% 5%,0 14%,0 96%,32% 85%,68% 90%,100% 100%);
-  animation-name: journal-page-backward;
-}
-@keyframes journal-page-forward {
-  0% { transform: translateX(0) rotateY(0); opacity: 1; }
-  42% { transform: translateX(-14%) rotateY(-28deg) skewY(-2deg); }
-  82% { opacity: 1; }
-  100% { transform: translateX(-102%) rotateY(-57deg) skewY(-5deg); opacity: 0; }
-}
-@keyframes journal-page-backward {
-  0% { transform: translateX(0) rotateY(0); opacity: 1; }
-  42% { transform: translateX(14%) rotateY(28deg) skewY(2deg); }
-  82% { opacity: 1; }
-  100% { transform: translateX(102%) rotateY(57deg) skewY(5deg); opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .page-turn-overlay { display: none; }
+  background: linear-gradient(270deg, #f7ead6 0%, #fff9eb 63%, #d9b48c 92%, #fff4dd 100%);
 }
 
-/* The outgoing journal page remains visible while its curved edge lifts. */
 :root[data-page-turn] { view-transition-name: none; }
 .journal-spread {
   display: flow-root;
@@ -137,70 +124,25 @@ button.trip-delete-link {
 ::view-transition { pointer-events: none; }
 ::view-transition-group(journal-spread) { animation: none; }
 ::view-transition-new(journal-spread) { animation: none; }
-::view-transition-old(journal-spread) {
-  z-index: 1;
+::view-transition-old(journal-spread) { z-index: 1; }
+.page-turn-paper {
   transform-origin: left center;
-  backface-visibility: hidden;
-  animation: journal-fold-left 1.25s cubic-bezier(.42,.04,.4,1) both;
+  animation: journal-page-bend 1.4s cubic-bezier(.42,.04,.4,1) both;
 }
+::view-transition-old(journal-spread) {
+  transform-origin: left center;
+  animation: journal-page-bend 1.4s cubic-bezier(.42,.04,.4,1) both;
+}
+.page-turn-overlay.backwards .page-turn-paper { transform-origin: right center; }
 :root[data-page-turn="backward"]::view-transition-old(journal-spread) {
   transform-origin: right center;
-  animation-name: journal-fold-right;
 }
-@keyframes journal-fold-left {
-  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(0 0,33% 0,67% 0,100% 0,100% 50%,100% 100%,67% 100%,33% 100%,0 100%); }
-  55%  { transform: perspective(960px) rotateY(-38deg) skewY(2deg); clip-path: polygon(0 13%,31% 5%,62% 4%,93% 12%,84% 52%,93% 96%,62% 85%,31% 90%,0 100%); filter: brightness(.88) drop-shadow(16px 0 14px #5336216a); }
-  100% { transform: perspective(960px) rotateY(-88deg); clip-path: polygon(0 7%,26% 2%,52% 2%,79% 7%,68% 52%,79% 95%,52% 88%,26% 93%,0 100%); opacity: 0; }
-}
-@keyframes journal-fold-right {
-  0%   { transform: perspective(960px) rotateY(0); clip-path: polygon(100% 0,67% 0,33% 0,0 0,0 50%,0 100%,33% 100%,67% 100%,100% 100%); }
-  55%  { transform: perspective(960px) rotateY(38deg) skewY(-2deg); clip-path: polygon(100% 13%,69% 5%,38% 4%,7% 12%,16% 52%,7% 96%,38% 85%,69% 90%,100% 100%); filter: brightness(.88) drop-shadow(-16px 0 14px #5336216a); }
-  100% { transform: perspective(960px) rotateY(88deg); clip-path: polygon(100% 7%,74% 2%,48% 2%,21% 7%,32% 52%,21% 95%,48% 88%,74% 93%,100% 100%); opacity: 0; }
+@keyframes journal-page-bend {
+  from { transform: scaleX(1); clip-path: var(--page-flat); filter: brightness(1); }
+  48% { transform: scaleX(.78); clip-path: var(--page-bent); filter: brightness(.86); }
+  to { transform: scaleX(.015); clip-path: var(--page-release); filter: brightness(.78); opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .page-turn-overlay { display: none; }
   ::view-transition-old(journal-spread) { animation: none; }
-}
-
-@supports (clip-path: shape(from 0 0, curve to 100% 100% with 0 50% / 100% 50%, close)) {
-  .page-turn-overlay.backwards .page-turn-paper { clip-path: shape(from 100% 15%, curve to 0 14% with 74% 0 / 28% 0, curve to 0 96% with 9% 32% / 6% 68%, curve to 100% 100% with 31% 72% / 74% 94%, close); }
-  .page-turn-paper { clip-path: shape(from 0 15%, curve to 100% 14% with 26% 0 / 72% 0, curve to 100% 96% with 91% 32% / 94% 68%, curve to 0 100% with 69% 72% / 26% 94%, close); }
-  ::view-transition-old(journal-spread) {
-    animation-name: journal-curl-left;
-    animation-duration: 1.4s;
-  }
-  :root[data-page-turn="backward"]::view-transition-old(journal-spread) {
-    animation-name: journal-curl-right;
-  }
-  @keyframes journal-curl-left {
-    from {
-      transform: perspective(1100px) rotateY(0);
-      clip-path: shape(from 0 0, curve to 100% 0 with 33% 0 / 67% 0, curve to 100% 100% with 100% 33% / 100% 66%, curve to 0 100% with 67% 100% / 33% 100%, close);
-    }
-    48% {
-      transform: perspective(1100px) rotateY(-23deg) skewY(2deg);
-      clip-path: shape(from 0 13%, curve to 93% 12% with 25% 0 / 66% 0, curve to 96% 96% with 75% 32% / 77% 70%, curve to 0 100% with 66% 70% / 25% 93%, close);
-      filter: brightness(.82) sepia(.14);
-    }
-    to {
-      transform: perspective(1100px) rotateY(-86deg);
-      clip-path: shape(from 0 7%, curve to 52% 7% with 19% 0 / 36% 0, curve to 56% 98% with 47% 35% / 49% 68%, curve to 0 100% with 39% 93% / 18% 97%, close);
-      opacity: 0;
-    }
-  }
-  @keyframes journal-curl-right {
-    from {
-      transform: perspective(1100px) rotateY(0);
-      clip-path: shape(from 100% 0, curve to 0 0 with 67% 0 / 33% 0, curve to 0 100% with 0 33% / 0 66%, curve to 100% 100% with 33% 100% / 67% 100%, close);
-    }
-    48% {
-      transform: perspective(1100px) rotateY(23deg) skewY(-2deg);
-      clip-path: shape(from 100% 13%, curve to 7% 12% with 75% 0 / 34% 0, curve to 4% 96% with 25% 32% / 23% 70%, curve to 100% 100% with 34% 70% / 75% 93%, close);
-      filter: brightness(.82) sepia(.14);
-    }
-    to {
-      transform: perspective(1100px) rotateY(86deg);
-      clip-path: shape(from 100% 7%, curve to 48% 7% with 81% 0 / 64% 0, curve to 44% 98% with 53% 35% / 51% 68%, curve to 100% 100% with 61% 93% / 82% 97%, close);
-      opacity: 0;
-    }
-  }
 }
