@@ -111,8 +111,17 @@ byId('auth-form').onsubmit = async e => {
     if (result.error) throw result.error;
     byId('password').value='';
     if (result.data.session) byId('account-dialog').close();
-    else byId('auth-info').textContent='가입 확인 메일을 확인하세요.';
-  } catch(e) { byId('auth-info').textContent = e.message; }
+    else byId('auth-info').textContent='받은편지함이나 스팸함에서 가입 확인 메일을 확인하세요.';
+  } catch (error) {
+    const messages = {
+      email_address_not_authorized: '현재 이 주소로 확인 메일을 보낼 수 없습니다. 설정할 일에서 이메일 발송 설정을 확인하세요.',
+      over_email_send_rate_limit: '메일 발송 제한에 걸렸습니다. 잠시 후 다시 시도하세요.',
+      email_not_confirmed: '가입 확인 메일의 링크를 먼저 열어 주세요.',
+      signup_disabled: '현재 회원가입이 닫혀 있습니다.',
+      validation_failed: '이메일 주소와 입력값을 확인하세요.'
+    };
+    byId('auth-info').textContent = messages[error.code] || error.message || '회원 서비스에 연결하지 못했습니다.';
+  }
   finally { byId('auth-submit').disabled=false; }
 };
 async function socialLogin(provider) {
@@ -120,7 +129,17 @@ async function socialLogin(provider) {
   if (error) byId('auth-info').textContent=error.message;
 };
 byId('google-login').onclick=()=>socialLogin('google');
-byId('naver-login').onclick=()=>socialLogin('custom:naver');
+byId('naver-login').onclick = () => {
+  if (accountConfig.naverLoginEnabled === true) return socialLogin('custom:naver');
+  const link = document.createElement('a');
+  link.href = '#setup';
+  link.textContent = '설정할 일';
+  link.onclick = () => {
+    byId('account-dialog').close();
+    navigatePage('setup');
+  };
+  byId('auth-info').replaceChildren('네이버 로그인을 사용하려면 인증 제공자 연결이 필요합니다. ',link);
+};
 byId('logout').onclick = async () => {
   const {error} = await client.auth.signOut({scope:'local'});
   if (error) accountNote('로그아웃 실패 · 다시 시도하세요.');
